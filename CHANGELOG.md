@@ -1,6 +1,6 @@
 # Changements
 
-## 1.15
+## 1.16
 
 - NoScrool s'appelle maintenant Scrouleau. Les téléphones déjà installés se mettent à jour comme avant.
 - L'appli devient un logiciel libre, sous licence GPL-3.0.
