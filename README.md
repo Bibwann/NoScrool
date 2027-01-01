@@ -98,6 +98,10 @@ python3 tools/dessins/generer.py      # redessine le chat et l'icône
 
 L'appli n'a aucune dépendance externe. Chaque push est testé par [`ci.yml`](.github/workflows/ci.yml). Les changements sont listés dans [CHANGELOG.md](CHANGELOG.md).
 
+## Auteur
+
+[Bibwann](https://github.com/Bibwann) : l'idée, les choix et les tests. Code et dessins réalisés avec [Claude Code](https://claude.com/claude-code).
+
 ## Licence
 
 Tous droits réservés, voir [LICENSE](LICENSE).
