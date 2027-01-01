@@ -23,9 +23,9 @@ body{{margin:0;background:{B};color:{W};overflow:hidden}}</style>'''
 
 # Google arrondit les coins lui-même : l'icône est un carré plein.
 icon=f'{STYLE}<svg viewBox="18 18 72 72" width="512" height="512" style="display:block"><g transform="translate({ICON_X},{ICON_Y}) scale({ICON_SCALE})">{draw(ICON)}</g></svg>'
-banner=f'''{STYLE}<svg viewBox="0 0 360 342" width="500" height="475" style="position:absolute;right:0;bottom:0">{draw(flat(ART["cat_pull"]))}</svg>
-<div style="position:absolute;left:64px;top:128px;width:520px"><div style="font:96px/1 titre">NoScrool</div>
-<div style="font:34px/1.3 texte;margin-top:26px">Limite Reels, TikTok et Shorts.<br>Laisse passer tes potes.</div></div>'''
+banner=f'''{STYLE}<svg viewBox="0 0 360 342" width="500" height="475" style="position:absolute;right:-14px;bottom:0">{draw(flat(ART["cat_pull"]))}</svg>
+<div style="position:absolute;left:64px;top:128px;width:520px"><div style="font:88px/1 titre">NoScrool</div>
+<div style="font:32px/1.3 texte;margin-top:26px">Limite Reels, TikTok et Shorts.<br>Laisse passer tes potes.</div></div>'''
 
 SHOT='''const {chromium}=require('playwright');(async()=>{const [,,page,out,w,h]=process.argv;const b=await chromium.launch();
 const p=await b.newPage({viewport:{width:+w,height:+h}});await p.goto('file://'+page);await p.evaluate(()=>document.fonts.ready);await p.screenshot({path:out});await b.close()})()'''

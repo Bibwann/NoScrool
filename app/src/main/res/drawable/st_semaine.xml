@@ -32,6 +32,6 @@
         android:fillColor="@color/paper"
         android:pathData="M19,40h5a1,1 0,0 1 1,1v5a1,1 0,0 1 -1,1h-5a1,1 0,0 1 -1,-1v-5a1,1 0,0 1 1,-1z" />
     <path
-        android:fillColor="@color/cat"
+        android:fillColor="@color/metal"
         android:pathData="M29.5,40h5a1,1 0,0 1 1,1v5a1,1 0,0 1 -1,1h-5a1,1 0,0 1 -1,-1v-5a1,1 0,0 1 1,-1z" />
 </vector>

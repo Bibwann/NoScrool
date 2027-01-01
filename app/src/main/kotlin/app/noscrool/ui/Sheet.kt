@@ -209,8 +209,11 @@ class RollHeader(context: Context) : View(context) {
         canvas.restore()
 
         val top = height - rollSize(context, shown)
-        cat.draw(canvas, width - side - context.dp(150), top - context.dp(68) - context.dp(44) * shown + context.dp(110) * duck, context.dp(144))
+        val left = width - side - context.dp(132)
+        val size = context.dp(112)
+        cat.draw(canvas, left, top - context.dp(72) - context.dp(10) * shown + context.dp(110) * duck, size)
         canvas.drawRoll(context, paint, side, width.toFloat(), height.toFloat(), shown, spin)
+        cat.paws(canvas, left, top, size, 1 - 2 * duck)
     }
 
     companion object {

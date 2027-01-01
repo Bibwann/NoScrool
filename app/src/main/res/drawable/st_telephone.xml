@@ -8,7 +8,7 @@
         android:fillColor="@color/wall"
         android:pathData="M62,33C61.7,38.3 60,44.5 57,49C54,53.5 48.7,57.8 44,60C39.3,62.2 34,62.7 29,62C24,61.3 18.2,59.2 14,56C9.8,52.8 6,47.7 4,43C2,38.3 1.2,33 2,28C2.8,23 6,16.8 9,13C12,9.2 16.2,6.8 20,5C23.8,3.2 27.5,1.8 32,2C36.5,2.2 42.5,3.5 47,6C51.5,8.5 56.5,12.5 59,17C61.5,21.5 62.3,27.7 62,33z" />
     <path
-        android:fillColor="@color/cat"
+        android:fillColor="@color/metal"
         android:pathData="M23,9h18a5,5 0,0 1 5,5v36a5,5 0,0 1 -5,5h-18a5,5 0,0 1 -5,-5v-36a5,5 0,0 1 5,-5z" />
     <path
         android:fillColor="@color/paper"

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Papier toilette rose, carton, mur bleu, chat noir. Voir docs/da.md. -->
+<!-- Papier toilette rose, carton, mur bleu, chat calico. Voir docs/da.md. -->
 <resources>
     <color name="wall">#2F62D0</color>
     <color name="floor">#1F4AA6</color>
@@ -19,8 +19,6 @@
     <color name="kraft_light">#E2BC8A</color>
     <color name="kraft_hole">#3B2717</color>
 
-    <color name="cat">#141414</color>
-    <color name="cat_light">#383B4E</color>
     <color name="eye">#FFFFFF</color>
     <color name="pupil">#141414</color>
     <color name="metal">#141414</color>
@@ -34,4 +32,15 @@
 
     <color name="bar">#141414</color>
     <color name="on_bar">#FFFFFF</color>
+
+    <!-- Le chat calico. -->
+    <color name="cat">#FFF6EA</color>
+    <color name="cat_shadow">#EFD9C2</color>
+    <color name="cat_light">#FFFFFF</color>
+    <color name="cat_orange">#E9A25B</color>
+    <color name="cat_dark">#3A3038</color>
+    <color name="cat_line">#3B2A2E</color>
+    <color name="cat_ear">#F7A9BE</color>
+    <color name="cat_blush">#F9A3B8</color>
+    <color name="cat_nose">#F0839F</color>
 </resources>

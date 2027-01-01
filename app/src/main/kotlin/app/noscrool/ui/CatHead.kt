@@ -15,7 +15,6 @@ class CatHead(private val host: View) {
     var lookY = 0f
 
     private val head = host.context.getDrawable(R.drawable.cat_head)!!
-    private val eyes = host.context.getDrawable(R.drawable.cat_eyes)!!
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var nextBlink = 0L
 
@@ -27,18 +26,30 @@ class CatHead(private val host: View) {
         head.setBounds(0, 0, WIDTH.toInt(), HEIGHT)
         head.draw(canvas)
         canvas.scale(1f, openness(), 0f, EYES_Y)
-        eyes.setBounds(0, 0, WIDTH.toInt(), HEIGHT)
-        eyes.draw(canvas)
-        pupil(canvas, 50f)
-        pupil(canvas, 100f)
+        eye(canvas, WIDTH / 2 - EYES_X)
+        eye(canvas, WIDTH / 2 + EYES_X)
         canvas.restore()
     }
 
-    private fun pupil(canvas: Canvas, x: Float) {
-        val at = x + lookX * 4.5f
-        val y = EYES_Y + 1 + lookY * 3
-        oval(canvas, R.color.pupil, at, y, 7.5f, 12f)
-        oval(canvas, R.color.eye, at + 2.6f, y - 5, 2.5f, 3f)
+    /** Les deux pattes posées sur le bord du rouleau. [out] : 0 rentrées, 1 sorties. */
+    fun paws(canvas: Canvas, left: Float, edge: Float, width: Int, out: Float = 1f) {
+        if (out <= 0) return
+        canvas.save()
+        canvas.translate(left + width / 2f, edge)
+        canvas.scale(width / WIDTH * out, width / WIDTH * out)
+        for (x in floatArrayOf(-PAWS_X, PAWS_X)) {
+            oval(canvas, R.color.cat, x, 7f, 15f, 12.5f)
+            for (toe in floatArrayOf(-4.5f, 4.5f)) oval(canvas, R.color.cat_shadow, x + toe, 13f, 1.3f, 4f)
+        }
+        canvas.restore()
+    }
+
+    private fun eye(canvas: Canvas, x: Float) {
+        val at = x + lookX * 4
+        val y = EYES_Y + lookY * 3
+        oval(canvas, R.color.cat_line, at, y, 12f, 14.6f)
+        oval(canvas, R.color.eye, at + 3.9f, y - 5.6f, 4.5f, 5.2f)
+        oval(canvas, R.color.eye, at - 4.3f, y + 6, 2.2f, 2.4f)
     }
 
     private fun oval(canvas: Canvas, color: Int, x: Float, y: Float, rx: Float, ry: Float) {
@@ -56,13 +67,15 @@ class CatHead(private val host: View) {
         }
         if (now < nextBlink) return 1f
         host.postInvalidateOnAnimation()
-        return abs((now - nextBlink) / (BLINK_MS / 2f) - 1).coerceIn(0.06f, 1f)
+        return abs((now - nextBlink) / (BLINK_MS / 2f) - 1).coerceIn(0.08f, 1f)
     }
 
     private companion object {
         const val WIDTH = 150f
         const val HEIGHT = 128
-        const val EYES_Y = 73f
+        const val EYES_X = 31f
+        const val EYES_Y = 71f
+        const val PAWS_X = 41f
         const val BLINK_MS = 170L
     }
 }

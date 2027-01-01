@@ -91,7 +91,9 @@ class PullRoll(context: Context, private val meters: Int, private val onPull: (l
         val used = pulled / total
         val axis = context.dp(150).toFloat()
         val size = rollSize(context, used)
-        cat.draw(canvas, w - side - context.dp(150), axis - size / 2 - context.dp(68) - context.dp(44) * used, context.dp(144))
+        val left = w - side - context.dp(132)
+        val edge = axis - size / 2
+        cat.draw(canvas, left, edge - context.dp(72) - context.dp(10) * used, context.dp(112))
 
         if (!isEmpty) {
             paint.color = context.getColor(R.color.paper)
@@ -109,6 +111,7 @@ class PullRoll(context: Context, private val meters: Int, private val onPull: (l
             }
         }
         canvas.drawRoll(context, paint, side, w, axis + size / 2, used, pulled)
+        cat.paws(canvas, left, edge, context.dp(112))
     }
 
     private companion object {
@@ -120,7 +123,7 @@ class PullRoll(context: Context, private val meters: Int, private val onPull: (l
 /** À longueur de papier égale, c'est la section du rouleau qui diminue, pas son diamètre. */
 fun rollSize(context: Context, used: Float): Float {
     val tube = context.dp(40).toFloat()
-    val full = context.dp(122).toFloat()
+    val full = context.dp(112).toFloat()
     return sqrt(tube * tube + (full * full - tube * tube) * (1 - used))
 }
 

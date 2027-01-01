@@ -8,11 +8,12 @@ Le style vient des affiches de [Raymond Savignac](https://www.universalis.fr/enc
 
 - **Une image, une phrase.** Les écrans de blocage sont des affiches : le dessin est posé sur le sol, le texte est dans le sol.
 - **Aplats seulement.** Pas de dégradé, pas d'ombre floue, pas de flou, pas d'emoji. Le volume vient d'un aplat plus foncé, d'un reflet plus clair et d'une ombre décalée sur le mur, lumière en haut à gauche.
-- **Peu de détails, mais justes.** Museau, poils des oreilles, griffes, tours de papier, gaufrage. Rien qui ne se voie pas à la taille d'un pouce.
+- **Peu de détails, mais justes.** Reflets dans les yeux, grelot, tours de papier, gaufrage. Rien qui ne se voie pas à la taille d'un pouce.
 - **Pas de cartes.** Les pages sont une seule feuille qui pend du rouleau. Des perforations séparent les sections, et elles vont d'un bord à l'autre. Une section peut être d'une autre matière (carton pour la pause, nuit pour la nuit), toujours d'un bord à l'autre.
 - **Une vignette par rubrique**, sur un rond bleu découpé à la main, collée un peu de travers.
 - **Chaque page a une fin**, avec le chat et un mot. C'est le contraire d'un fil infini.
 - **Le gros chiffre d'abord** : ce qu'il reste, pas ce qui a été perdu.
+- **Un chat kawaii.** Calico : une oreille noire, une oreille orange. Grosse tête ronde et petit corps, yeux bas et écartés avec deux reflets, joues roses, bouche minuscule.
 - **Le chat ne gronde pas.** Il regarde, il attend, il dort. Le texte non plus : il dit ce qui se passe et quoi faire.
 - **Les boutons disent ce qu'ils font.** Le choix calme est toujours plein et en premier.
 
@@ -27,8 +28,9 @@ Définies dans `values/colors.xml` et `values-night/colors.xml`.
 | Papier | `#F5A8BC` | `#C27F93` |
 | Carton | `#C99A63` | `#94703F` |
 | Encre | `#141414` | `#141414` |
-| Chat | `#141414` | `#8D93A9` |
-| Poils clairs du chat | `#383B4E` | `#70768E` |
+| Chat | `#FFF6EA` | `#D8CDC8` |
+| Taches du chat | `#E9A25B` et `#3A3038` | `#BE8654` et `#2E2730` |
+| Yeux et traits du chat | `#3B2A2E` | `#2A1F26` |
 | Ombre sur le mur | `#2856BA` | `#0F193C` |
 
 La nuit, tous les chats sont gris. L'écran « Fermé pour la nuit » est toujours en version sombre, même si le téléphone est en clair. L'icône garde ses couleurs de jour.

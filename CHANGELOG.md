@@ -1,5 +1,9 @@
 # Changements
 
+## 1.14
+
+- Nouveau chat : un petit calico tout rond, avec de grands yeux et les joues roses. Il pose ses pattes sur le rouleau.
+
 ## 1.13
 
 - Tous les dessins sont refaits : chat mieux proportionné, poils, moustaches, plis du papier, ombres sur le mur.

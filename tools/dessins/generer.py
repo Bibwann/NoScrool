@@ -10,7 +10,8 @@ from formes import *
 
 OUT_DIR=Path(__file__).resolve().parents[2]/'app/src/main/res/drawable'
 names={P:'paper',PS:'paper_shadow',PL:'paper_light',PD:'paper_deep',K:'kraft',KS:'kraft_shadow',KL:'kraft_light',KD:'kraft_hole',
-       N:'cat',NL:'cat_light',W:'eye',I:'pupil',M:'metal',ML:'metal_light',B:'wall',BS:'wall_shadow'}
+       N:'cat',NS:'cat_shadow',NL:'cat_light',O:'cat_orange',Q:'cat_dark',L:'cat_line',E:'cat_ear',J:'cat_blush',H:'cat_nose',
+       W:'eye',I:'pupil',M:'metal',ML:'metal_light',B:'wall',BS:'wall_shadow'}
 
 # --- Écriture en XML Android
 def indent(n): return '    '*n
@@ -52,7 +53,7 @@ def still(w,h,xs): return f'''<?xml version="1.0" encoding="utf-8"?>
 def body(a,mono=None):
     o=[]
     for x in a:
-        c=mono or {I:N,M:N}.get(x[1],x[1])
+        c=mono or {NL:W}.get(x[1],x[1])
         if x[0]=='f': o.append(f'        <path\n            android:fillColor="{c}"\n            android:pathData="{x[2]}" />')
         else: o.append(f'        <path\n            android:pathData="{x[2]}"\n            android:strokeWidth="{x[3]}"\n            android:strokeColor="{c}"\n            android:strokeLineCap="round" />')
     return '\n'.join(o)
@@ -73,22 +74,16 @@ def vec(size,g,tx,ty,inner,note): return f'''<?xml version="1.0" encoding="utf-8
 </vector>
 '''
 # Une couleur : la tête seule, yeux percés (un trou dans la tête, une pupille dans le trou).
-holes=[x[2] for x in flat(eyes(0,0))]
-h=head(0,0)[0][0][2]+''.join(holes[:4])
+h=''.join(x[2] for x in (skull(0,0)[0],*eyes(0,0),*[q for q in snout(0,0) if q[1]==H]))
 inner=f'        <path\n            android:fillColor="#FFFFFF"\n            android:fillType="evenOdd"\n            android:pathData="{h}" />'
 
-FACES=('cat_face_good','cat_face_watch','cat_face_high')
-files={n:avd(xs) for n,xs in ART.items() if n not in FACES}
-files|={n:still(150,128,flat(ART[n])) for n in FACES}
-# La tête de l'en-tête est en deux morceaux : CatHead fait cligner les yeux et bouge les pupilles.
-skull,look,snout=head(75,76)
-files['cat_head']=still(150,128,skull+snout)
-files['cat_eyes']=still(150,128,look[:2])
-files['cat_face_calm']=still(150,128,flat(face(75,76)))
+files={n:still(150,128,flat(xs)) if n.startswith('cat_face') else avd(xs) for n,xs in ART.items()}
+# La tête de l'en-tête n'a pas d'yeux : CatHead les dessine, pour qu'ils suivent et qu'ils clignent.
+files['cat_head']=still(150,128,skull(75,64,Z)+snout(75,64,z=Z))
 files|={k:still(64,64,xs) for k,xs in STICKERS.items()}
 files|={k:still(24,24,[f(W,d)]) for k,d in TABS.items()}
 files['ic_mark']=vec(108,ICON_SCALE,ICON_X,ICON_Y,body(ICON),"Le chat derrière son rouleau. Couleurs fixes : l'icône ne change pas la nuit.")
-files['ic_mono']=vec(108,0.46,54,54+8*0.46,inner,"Version une couleur, pour les icônes à thème d'Android.")
-files['ic_status']=vec(24,0.19,12,12+8*0.19,inner,'La tête du chat, pour la barre de notifications.')
+files['ic_mono']=vec(108,0.37,54,54+6*0.37,inner,"Version une couleur, pour les icônes à thème d'Android.")
+files['ic_status']=vec(24,0.135,12,12+6*0.135,inner,'La tête du chat, pour la barre de notifications.')
 for n,xml in files.items(): (OUT_DIR/f'{n}.xml').write_text(xml,encoding='utf-8')
 print(len(files),'dessins écrits dans',OUT_DIR)
