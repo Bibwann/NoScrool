@@ -23,7 +23,7 @@ android {
     productFlavors {
         create("direct") {
             dimension = "store"
-            // 34 et pas plus : à partir de 35, Android refuse de couper le son des autres applis
+            // 34 et pas plus : à partir de 35, Android peut refuser de couper le son des autres applis
             // quand l'écran de blocage s'affiche.
             targetSdk = 34
         }
