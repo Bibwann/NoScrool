@@ -18,6 +18,8 @@ data class Settings(
     val apps: Set<TargetApp> = TargetApp.entries.toSet(),
     val limitFeed: Boolean = true,
     val limitExplore: Boolean = true,
+    /** Les mêmes sites dans un navigateur. */
+    val limitWeb: Boolean = true,
     /** Éteindre l'appli demande un effort, même en passant par les réglages d'Android. */
     val lock: Boolean = true,
 ) {
@@ -73,6 +75,7 @@ data class Settings(
             apps = apps + wanted.apps,
             limitFeed = limitFeed || wanted.limitFeed,
             limitExplore = limitExplore || wanted.limitExplore,
+            limitWeb = limitWeb || wanted.limitWeb,
             lock = lock || wanted.lock,
         )
     }

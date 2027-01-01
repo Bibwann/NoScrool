@@ -53,6 +53,7 @@ class Guard(
     /** Jusqu'à quand l'arrivée depuis une messagerie vaut "vidéo d'un pote". */
     private var friendLinkUntil = 0L
     private var friend = false
+    private var friendSince = 0L
     private var afterFriend = false
 
     /** Vidéo arrivée par un lien d'une autre appli, et dernier moment où tu as scrollé après une comme ça. */
@@ -75,7 +76,7 @@ class Guard(
         val wasTalking = pkg in MESSENGERS || (app != null && fromMessages)
         pkg = newPkg
         app = TargetApp.of(newPkg)
-        friendLinkUntil = if (app != null && wasTalking) now + FRIEND_LINK_MS else 0L
+        friendLinkUntil = if (wasTalking) now + FRIEND_LINK_MS else 0L
         fromMessages = false
         friend = false
         afterFriend = false
@@ -89,6 +90,26 @@ class Guard(
 
     private fun movePause(now: Long, inside: Boolean) {
         pause = pause?.takeIf { it.isActive(now) }?.let { if (inside) it.inside() else it.outside(now) }
+    }
+
+    /** Dans un navigateur, l'appli surveillée dépend de la page ouverte. */
+    fun onWebPage(now: Long, page: WebPage?): Decision {
+        if (app != page?.app) {
+            app = page?.app
+            friend = false
+            afterFriend = false
+            screen = Screen(Surface.OTHER)
+            movePause(now, inside = app != null)
+        }
+        val before = friend
+        onScreen(now, page?.screen ?: Screen(Surface.OTHER))
+        if (friend && !before) friendSince = now
+        // Un site ne dit pas toujours qu'on est passé à la vidéo suivante : le cadeau a une fin.
+        if (friend && now - friendSince > WEB_FRIEND_MS) {
+            friend = false
+            afterFriend = true
+        }
+        return decide(now)
     }
 
     fun onScreen(now: Long, new: Screen): Decision {
@@ -120,6 +141,11 @@ class Guard(
                     fromMessages = false
                     friend = false
                     afterFriend = false
+                } else if (!new.viaTab) {
+                    // Page web dont on ne voit que le nom du site, ouverte depuis une conversation.
+                    friend = true
+                    today = roll(now).copy(friendVideos = today.friendVideos + 1)
+                    friendLinkUntil = 0L
                 }
 
                 Surface.OTHER -> if (friend) leftFriendAt = now
@@ -261,6 +287,7 @@ class Guard(
         const val GATE_MEMORY_MS = 3 * 60_000L
         private const val HALF_DAY_MS = 12 * 3_600_000L
         const val FRIEND_LINK_MS = 8_000L
+        private const val WEB_FRIEND_MS = 3 * 60_000L
         private const val LINK_AGAIN_MS = 5 * 60_000L
 
         /** Un écran mal lu une fraction de seconde n'est pas une sortie. */

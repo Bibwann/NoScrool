@@ -1,7 +1,7 @@
 package app.noscrool.core
 
 enum class TargetApp(val label: String, val packages: Set<String>) {
-    INSTAGRAM("Instagram", setOf("com.instagram.android")),
+    INSTAGRAM("Instagram", setOf("com.instagram.android", "com.instagram.lite")),
     TIKTOK("TikTok", setOf("com.zhiliaoapp.musically", "com.ss.android.ugc.trill", "com.zhiliaoapp.musically.go")),
     YOUTUBE("YouTube", setOf("com.google.android.youtube"));
 
@@ -46,6 +46,8 @@ data class ScreenSnapshot(
     val selectedLabels: Set<String> = emptySet(),
     /** Une liste à défilement vertical occupe presque tout l'écran. */
     val fullScreenPager: Boolean = false,
+    /** Instagram Lite, dont les écrans ne portent pas ces identifiants. */
+    val lite: Boolean = false,
 )
 
 /**
@@ -71,6 +73,8 @@ object ScreenClassifier {
     private const val IG_POST = "row_feed_"
 
     private fun instagram(s: ScreenSnapshot): Screen {
+        // Impossible d'y distinguer les messages du reste : toute l'appli compte comme du scroll.
+        if (s.lite) return Screen(Surface.REELS, viaTab = true)
         val reelsTab = "clips_tab" in s.selectedIds
         // Avant les messages : le lecteur ouvert depuis une conversation garde une barre de réponse.
         if (s.ids.any { it in IG_REELS }) return Screen(Surface.REELS, viaTab = reelsTab)
