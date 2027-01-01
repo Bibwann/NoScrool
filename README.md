@@ -1,6 +1,8 @@
 # NoScrool
 
-Appli Android perso qui limite le scroll dans Instagram, TikTok et YouTube sans bloquer les messages.
+![NoScrool](fastlane/metadata/android/fr-FR/images/featureGraphic.png)
+
+Appli Android qui limite le scroll dans Instagram, TikTok et YouTube, dans les applis comme dans le navigateur, sans bloquer les messages.
 
 - **Quota par jour** : 60 scrolls et 30 min par défaut, communs aux trois applis. Le premier atteint bloque. La journée change à 4 h.
 - **Vidéos des potes** : une vidéo ouverte depuis une conversation (Instagram, TikTok) ou un lien reçu sur WhatsApp, Messenger, Discord, Telegram, Signal, Snapchat ou SMS passe toujours, même quota épuisé et même la nuit. Au premier swipe vers la suivante, c'est du scroll.
@@ -13,7 +15,7 @@ Appli Android perso qui limite le scroll dans Instagram, TikTok et YouTube sans 
 - **Surveillance** : si le téléphone éteint le blocage, une notification te prévient, et le temps passé dans les applis pendant ce temps est affiché.
 - **Bilan santé** : analyse de tes 7 derniers jours et résumé des études, voir [docs/sante.md](docs/sante.md).
 
-Dans YouTube, seuls les Shorts sont limités. Dans Instagram, les Reels, le fil d'accueil et Explorer (ces deux derniers se décochent). Les stories ne sont pas comptées, et leur rangée reste accessible quand le fil est bloqué.
+Dans YouTube, seuls les Shorts sont limités. Instagram Lite est limité en entier : ses écrans ne se distinguent pas, donc « Aller à mes messages » ouvre l'appli normale ou le site. Dans Instagram, les Reels, le fil d'accueil et Explorer (ces deux derniers se décochent). Les stories ne sont pas comptées, et leur rangée reste accessible quand le fil est bloqué.
 
 Un scroll, c'est passer à la vidéo suivante, ou un coup de pouce dans un fil.
 
@@ -22,7 +24,7 @@ Un scroll, c'est passer à la vidéo suivante, ou un coup de pouce dans un fil.
 Il faut Android 10 ou plus.
 
 1. Télécharge `NoScrool.apk` depuis les [Releases](../../releases/latest) et ouvre-le.
-2. Ouvre NoScrool, touche « Ouvrir Accessibilité » et active NoScrool.
+2. Ouvre NoScrool, touche « Ouvrir Accessibilité », lis ce que l'appli regarde, accepte, puis active NoScrool.
 3. Si Android affiche « Paramètre restreint » : infos de l'appli, ⋮ en haut à droite, « Autoriser les paramètres restreints », puis recommence l'étape 2.
 4. Dans Réglages, section Droits, touche « Donner » sur chaque ligne :
 
@@ -55,21 +57,45 @@ Instagram, TikTok et YouTube changent leurs écrans sans prévenir. Dans Réglag
 
 ## Ce qui n'est pas couvert
 
-- Les sites web : TikTok, Instagram ou YouTube ouverts dans un navigateur ne sont pas bloqués.
-- Instagram Lite. TikTok Lite est surveillé, mais sans avoir été essayé.
-- Avancer la date du téléphone à la main donne le quota du lendemain. Changer de fuseau horaire, non : le nouveau ne compte qu'à la fin de la journée entamée.
+- L'appli a été essayée sur de fausses applis qui imitent les vraies, pas encore sur Instagram, TikTok et YouTube eux-mêmes.
+- Un navigateur absent de la [liste](core/src/main/kotlin/app/noscrool/core/Web.kt), ou un site épinglé à l'écran d'accueil, qui n'a pas de barre d'adresse.
+- Dans un navigateur, les minutes sont comptées, les scrolls seulement si le site le laisse voir. La vidéo d'un pote y passe 3 min au maximum.
+- Sur Android 12 et moins, ou sans connexion, avancer l'heure à la main puis redémarrer le téléphone donne le quota du lendemain. Sans redémarrer, ou en changeant de fuseau horaire, non.
 
 ## Vie privée
 
-Le service d'accessibilité ne lit en détail que les trois applis surveillées ; pour les autres, il reçoit seulement leur nom quand elles s'ouvrent, et la place de leur fenêtre en écran partagé. Si l'arrêt pénible est activé, il regarde aussi dans les réglages d'Android si la page ouverte est celle qui éteint ou désinstalle NoScrool. Il enregistre des compteurs par jour sur le téléphone, jamais le contenu de l'écran. La seule connexion de l'appli va vers GitHub, pour les mises à jour.
+Aucune donnée ne quitte le téléphone : pas de compte, pas de serveur, pas de pub. Le service d'accessibilité ne lit en détail que les trois applis surveillées, la barre d'adresse des navigateurs et, si l'arrêt pénible est activé, les pages des réglages d'Android qui éteignent ou désinstallent NoScrool. Pour les autres applis, il reçoit seulement leur nom et la place de leur fenêtre. La seule connexion va vers GitHub, pour les mises à jour.
+
+- [Confidentialité](docs/legal/confidentialite.md)
+- [Mentions légales](docs/legal/mentions.md)
+- [Licences des éléments utilisés](docs/legal/licences.md)
+
+NoScrool n'est pas un dispositif médical, et n'est lié ni à Instagram, ni à TikTok, ni à YouTube.
+
+## Mettre en production
+
+Il y a deux versions : `direct`, pour toi et tes potes, et `play`, conforme aux règles du Play Store. Les étapes, le droit et les formulaires sont dans [docs/mise-en-prod.md](docs/mise-en-prod.md).
 
 ## Développer
 
-La direction artistique est décrite dans [docs/da.md](docs/da.md).
-
 ```sh
-./gradlew :core:test :app:testDebugUnitTest   # tests
-./gradlew :app:assembleDebug                  # APK de test
+./gradlew check :app:lintPlayDebug     # tests et lint des deux versions
+./gradlew :app:assembleDirectDebug    # APK de test
+./gradlew :app:bundlePlayRelease      # fichier pour le Play Store
+python3 tools/dessins/generer.py      # redessine le chat et l'icône
 ```
 
-`core` contient toute la logique en Kotlin pur (règles, quotas, pauses, bilan). `app` contient le service d'accessibilité, l'écran de blocage, l'interface et la mise à jour, sans dépendance externe.
+| Dossier | Contenu |
+| --- | --- |
+| `core` | toute la logique en Kotlin pur : règles, quotas, pauses, bilan |
+| `app/src/main` | service d'accessibilité, écran de blocage, interface |
+| `app/src/direct`, `app/src/play` | ce qui change d'une version à l'autre |
+| `docs` | [mise en production](docs/mise-en-prod.md), [textes légaux](docs/legal), [sources santé](docs/sante.md), [direction artistique](docs/da.md) |
+| `fastlane` | textes et images de la fiche Play Store |
+| `tools/dessins` | générateurs des dessins |
+
+L'appli n'a aucune dépendance externe. Chaque push est testé par [`ci.yml`](.github/workflows/ci.yml). Les changements sont listés dans [CHANGELOG.md](CHANGELOG.md).
+
+## Licence
+
+Tous droits réservés, voir [LICENSE](LICENSE).

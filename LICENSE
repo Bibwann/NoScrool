@@ -1,0 +1,17 @@
+Copyright (c) 2026-2027 bibwann. Tous droits réservés.
+
+Le code, les textes et les dessins de ce dépôt sont protégés par le droit
+d'auteur. Tu peux les lire et installer l'application pour ton usage
+personnel. Toute copie, modification ou redistribution demande l'accord de
+l'auteur, sauf ce que la loi ou les conditions de GitHub autorisent déjà.
+
+Ce logiciel est fourni tel quel, sans garantie, dans les limites prévues par
+la loi.
+
+Les éléments suivants appartiennent à leurs auteurs et gardent leur licence :
+
+- polices Gasoek One et Radio Canada : SIL Open Font License 1.1
+- bibliothèque standard Kotlin : Apache License 2.0
+- Gradle Wrapper (gradlew, gradlew.bat, gradle/wrapper) : Apache License 2.0
+
+Textes complets : app/src/main/assets/licences
