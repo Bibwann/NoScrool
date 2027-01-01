@@ -3,26 +3,33 @@ package app.noscrool.guard
 import android.accessibilityservice.AccessibilityService
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.Canvas
 import android.graphics.PixelFormat
+import android.graphics.Point
 import android.graphics.Rect
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowManager
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import app.noscrool.R
 import app.noscrool.core.BlockReason
 import app.noscrool.core.Decision
 import app.noscrool.core.TargetApp
+import app.noscrool.ui.CatHead
 import app.noscrool.ui.add
 import app.noscrool.ui.button
 import app.noscrool.ui.center
 import app.noscrool.ui.column
+import app.noscrool.ui.dp
 import app.noscrool.ui.link
 import app.noscrool.ui.plural
 import app.noscrool.ui.poster
@@ -64,49 +71,73 @@ class Veil(private val service: AccessibilityService, private val actions: VeilA
         .setOnAudioFocusChangeListener {}
         .build()
 
-    private var view: View? = null
+    /** Une seule fenêtre, dont on change le contenu : la refaire laisserait passer le doigt un instant. */
+    private var frame: FrameLayout? = null
     private var shown: Any? = null
     private var place = Rect()
+    private var silenced = false
     private var muted = false
 
-    val isVisible: Boolean get() = view != null
+    val isVisible: Boolean get() = frame != null
 
     fun show(decision: Decision, info: VeilInfo, place: Rect) =
         show(decision, place) { content(service, decision, info, actions, handler) }
 
     fun showOffSwitch(place: Rect) = show(OFF_SWITCH, place) { offSwitch(service, actions) }
 
+    /** Une appli s'ouvre : on ferme tout de suite, et on dira pourquoi quand on saura ce qu'elle affiche. */
+    fun curtain() = show(CURTAIN, wholeScreen()) { curtain(service) }
+
+    private fun wholeScreen(): Rect =
+        if (Build.VERSION.SDK_INT >= 30) Rect(windows.maximumWindowMetrics.bounds)
+        else @Suppress("DEPRECATION") Point().also(windows.defaultDisplay::getRealSize).let { Rect(0, 0, it.x, it.y) }
+
     private fun show(what: Any, place: Rect, make: () -> View) {
-        if (shown == what && view != null) {
-            if (this.place != place) {
-                this.place = place
-                windows.updateViewLayout(view, params(place))
-            }
-            return
-        }
-        hide()
-        val content = make()
-        view = content
+        val old = frame
+        if (old != null && this.place != place) windows.updateViewLayout(old, params(place))
+        this.place = Rect(place)
+        if (old != null && shown == what) return
+        handler.removeCallbacksAndMessages(null)
         shown = what
-        this.place = place
-        windows.addView(content, params(place))
-        // Coupe le son de la vidéo qui continue dessous.
-        if (what is Decision && audio.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED && !audio.isStreamMute(AudioManager.STREAM_MUSIC)) {
+        fun fill(frame: FrameLayout) {
+            frame.removeAllViews()
+            frame.addView(make(), MATCH_PARENT, MATCH_PARENT)
+        }
+        if (old != null) fill(old)
+        else {
+            // Un mur vide arrive plus vite qu'un écran complet, et il arrête déjà le doigt.
+            val new = FrameLayout(service).apply { setBackgroundColor(service.getColor(R.color.wall)) }
+            frame = new
+            windows.addView(new, params(place))
+            handler.post { fill(new) }
+        }
+        if (what is Decision) silence() else unsilence()
+    }
+
+    /** Coupe le son de la vidéo qui continue dessous. */
+    private fun silence() {
+        if (silenced) return
+        silenced = true
+        if (audio.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED && !audio.isStreamMute(AudioManager.STREAM_MUSIC)) {
             // Les Android récents refusent cette demande à une appli sans fenêtre à elle : on coupe le volume.
             runCatching { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0) }
             muted = true
         }
     }
 
+    private fun unsilence() {
+        if (!silenced) return
+        silenced = false
+        audio.abandonAudioFocusRequest(focus)
+        if (muted) runCatching { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0) }
+        muted = false
+    }
+
     fun hide() {
         handler.removeCallbacksAndMessages(null)
-        view?.let {
-            windows.removeViewImmediate(it)
-            audio.abandonAudioFocusRequest(focus)
-            if (muted) runCatching { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0) }
-            muted = false
-        }
-        view = null
+        frame?.let(windows::removeViewImmediate)
+        unsilence()
+        frame = null
         shown = null
     }
 
@@ -128,6 +159,20 @@ class Veil(private val service: AccessibilityService, private val actions: VeilA
 
     companion object {
         private const val OFF_SWITCH = "off"
+        private const val CURTAIN = "curtain"
+
+        /** Le chat attend que l'appli se montre. Le sol arrive avec le texte. */
+        fun curtain(c: Context): View = object : View(c) {
+            private val cat = CatHead(this)
+
+            override fun onDraw(canvas: Canvas) {
+                val size = context.dp(150)
+                cat.draw(canvas, (width - size) / 2f, height * 0.4f, size)
+            }
+        }.apply {
+            setBackgroundColor(c.getColor(R.color.wall))
+            isClickable = true
+        }
 
         /** Par-dessus la page d'Android qui éteint ou désinstalle l'appli. */
         fun offSwitch(c: Context, actions: VeilActions): View {

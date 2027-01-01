@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.FrameLayout
@@ -24,6 +25,7 @@ class MainActivity : Activity() {
     private lateinit var paper: FrameLayout
     private lateinit var scroll: ScrollView
     private lateinit var tabs: LinearLayout
+    private lateinit var effort: LinearLayout
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -36,10 +38,22 @@ class MainActivity : Activity() {
             addView(column().apply { add(roll); add(paper) })
             setOnScrollChangeListener { _, _, y, _, _ -> roll.look(y / dp(110).toFloat()) }
         }
+        effort = column(16).apply {
+            setBackgroundColor(getColor(R.color.floor))
+            add(text("Plus souple ? Déroule d'abord le rouleau. Ça comptera demain à 4 h.", 17f, R.color.on_wall, Voice.STRONG))
+            add(
+                row().apply {
+                    add(button("Laisser", true, wall = true) { giveUp() }, width = 0, weight = 1f)
+                    add(button("Dérouler", false, wall = true) { startActivity(OffActivity.loosen(context)) }, top = 10, width = 0, weight = 1f)
+                },
+                top = 12,
+            )
+        }
         tabs = row().apply { setBackgroundColor(getColor(R.color.bar)) }
         setContentView(
             column().apply {
                 add(scroll, height = 0, weight = 1f)
+                add(effort)
                 add(tabs)
             }.fitBars(tabs),
         )
@@ -80,8 +94,12 @@ class MainActivity : Activity() {
             },
             MATCH_PARENT, WRAP_CONTENT,
         )
+        val wasAsking = effort.visibility == View.VISIBLE
+        val asks = page == Page.SETTINGS && engine.draft != null
+        effort.visibility = if (asks) View.VISIBLE else View.GONE
         if (offset != 0f) unroll()
-        scroll.post { scroll.scrollTo(0, y) }
+        // Le bandeau ne doit pas cacher la ligne qu'on vient de toucher.
+        scroll.post { scroll.scrollTo(0, if (asks && !wasAsking) y + effort.height else y) }
 
         tabs.removeAllViews()
         Page.entries.forEach { p ->
@@ -100,6 +118,11 @@ class MainActivity : Activity() {
             }
             tabs.add(tab, width = 0, height = dp(60), weight = 1f)
         }
+    }
+
+    private fun giveUp() {
+        engine.draft = null
+        render()
     }
 
     fun openSettings() {

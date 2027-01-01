@@ -13,6 +13,13 @@ import app.noscrool.ui.Right
  */
 object Edition {
     const val GUARDS_SETTINGS = false
+    const val ADMIN = false
+
+    fun admin(activity: Activity, engine: Engine, render: () -> Unit): View? = null
+
+    fun hideAdminBehind(view: View, engine: Engine, render: () -> Unit) = Unit
+
+    fun trace(service: Context, text: String?) = Unit
 
     fun start(context: Context) = Unit
 

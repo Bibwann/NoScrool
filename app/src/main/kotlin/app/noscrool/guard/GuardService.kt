@@ -10,6 +10,7 @@ import android.content.pm.PackageManager
 import android.graphics.Rect
 import android.net.Uri
 import android.os.Handler
+import android.os.HandlerThread
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
@@ -23,6 +24,7 @@ import app.noscrool.R
 import app.noscrool.core.Decision
 import app.noscrool.core.OffSwitch
 import app.noscrool.core.ScreenClassifier
+import app.noscrool.core.Sight
 import app.noscrool.core.Surface
 import app.noscrool.core.SwipeCounter
 import app.noscrool.core.TargetApp
@@ -38,8 +40,24 @@ class GuardService : AccessibilityService(), VeilActions {
     private val handler = Handler(Looper.getMainLooper())
     private val engine by lazy { Engine.get(this) }
     private val guard get() = engine.guard
-    private val swipes = SwipeCounter()
+    private val counters = TargetApp.entries.associateWith { SwipeCounter() }
+    private val swipes get() = counters.getValue(app ?: TargetApp.INSTAGRAM)
+    private val sight = Sight()
     private lateinit var veil: Veil
+    private lateinit var tally: Tally
+
+    /** Lire l'écran, c'est attendre la réponse de l'appli affichée. À part, pour que le blocage n'attende jamais. */
+    private val reader = HandlerThread("lecture").apply { start() }
+    private val readerHandler = Handler(reader.looper)
+    private var reading = false
+    private var readAgain = false
+
+    /** Change à chaque changement d'appli : une lecture commencée avant ne vaut plus rien. */
+    private var visit = 0
+
+    /** La dernière lecture a bien trouvé l'appli devant, et pas le volet de notifications. */
+    private var inFront = false
+    private var decision: Decision = Decision.Idle
 
     private var pkg: String? = null
     private var app: TargetApp? = null
@@ -63,6 +81,8 @@ class GuardService : AccessibilityService(), VeilActions {
     private var askedAt = 0L
 
     private var lastRead = 0L
+    private var lastFull = 0L
+    private var readMs = 0L
     private var lastTick = 0L
     private var lastSave = 0L
     private val knownActivities = HashMap<String, Boolean>()
@@ -89,6 +109,7 @@ class GuardService : AccessibilityService(), VeilActions {
 
     override fun onServiceConnected() {
         veil = Veil(this, this)
+        tally = Tally(this)
         screenOn = getSystemService(PowerManager::class.java).isInteractive
         registerReceiver(power, IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
@@ -159,6 +180,9 @@ class GuardService : AccessibilityService(), VeilActions {
     private fun foreground(new: String) {
         if (new == pkg) return
         pkg = new
+        visit++
+        inFront = false
+        decision = Decision.Idle
         app = TargetApp.of(new)
         activity = null
         surface = Surface.OTHER
@@ -167,42 +191,85 @@ class GuardService : AccessibilityService(), VeilActions {
         typing = false
         guard.onForeground(now(), new)
         if (!OffSwitch.mayBeOn(new)) justTurnedOn = false
+        if (app != null) {
+            sight.onAppOpened(SystemClock.elapsedRealtime())
+            waitClosed()
+        }
         settle()
         save()
     }
 
+    /** L'appli charge. Si son premier écran doit être bloqué, on ferme déjà. */
+    private fun waitClosed() {
+        if (guard.opensClosed(now()) && !isSplit()) veil.curtain() else veil.hide()
+    }
+
     /** La fenêtre active, ou l'appli surveillée qui continue dans l'autre moitié d'un écran partagé. */
-    private fun visibleRoot(): AccessibilityNodeInfo? {
+    private fun visibleRoot(ask: Ask): AccessibilityNodeInfo? {
         val active = rootInActiveWindow
         val name = active?.packageName?.toString()
-        return if (active != null && watched(active) || OffSwitch.mayBeOn(name)) active else beside() ?: active
+        return if (active != null && watched(active, ask) || OffSwitch.mayBeOn(name)) active else beside(ask) ?: active
+    }
+
+    /** Ce qu'il faut savoir pour lire l'écran hors du fil principal. */
+    private class Ask(val visit: Int, val pkg: String?, val activity: String?, val web: Boolean, val onPage: Boolean, val full: Boolean)
+
+    private fun ask(): Ask {
+        val sure = app != null && !surface.scrolls && !sight.doubts && app != TargetApp.TIKTOK && !onWeb()
+        return Ask(
+            visit, pkg, activity, web = guard.settings.limitWeb, onPage = web != null,
+            full = !sure || SystemClock.elapsedRealtime() - lastFull > FULL_GAP_MS,
+        )
+    }
+
+    /** @param read null dans une appli surveillée si rien n'a changé depuis la lecture complète d'avant */
+    private class Seen(val pkg: String, val read: ScreenRead? = null, val page: PageRead? = null)
+    private class PageRead(val bar: ScreenReader.AddressBar?, val window: Rect)
+
+    private fun look(ask: Ask): Seen? {
+        val root = visibleRoot(ask) ?: return null
+        val name = root.packageName?.toString() ?: return null
+        val target = TargetApp.of(name)
+        return when {
+            target != null -> {
+                val same = name == ask.pkg
+                if (same && !ask.full && !ScreenReader.mayScroll(root, target)) Seen(name)
+                else Seen(name, ScreenReader.read(root, target, ask.activity.takeIf { same }))
+            }
+            ask.web && Web.isBrowser(name) -> Seen(name, page = PageRead(ScreenReader.addressBar(root), Rect().also(root::getBoundsInScreen)))
+            else -> Seen(name)
+        }
     }
 
     /** Une appli surveillée, ou un navigateur ouvert sur un des trois sites. */
-    private fun watched(root: AccessibilityNodeInfo): Boolean {
+    private fun watched(root: AccessibilityNodeInfo, ask: Ask): Boolean {
         val name = root.packageName?.toString()
         if (TargetApp.of(name) != null) return true
-        if (!guard.settings.limitWeb || !Web.isBrowser(name)) return false
-        val bar = ScreenReader.addressBar(root) ?: return name == pkg && web != null
+        if (!ask.web || !Web.isBrowser(name)) return false
+        val bar = ScreenReader.addressBar(root) ?: return name == ask.pkg && ask.onPage
         return bar.text?.let(Web::page) != null
     }
 
     /** @return vrai si une appli surveillée est encore visible à côté : c'est elle qui compte. */
     private fun followBeside(): Boolean {
-        foreground(beside()?.packageName?.toString() ?: return false)
+        foreground(beside(ask())?.packageName?.toString() ?: return false)
         refreshSoon()
         return true
     }
 
-    private fun beside(): AccessibilityNodeInfo? {
+    private fun beside(ask: Ask): AccessibilityNodeInfo? = halves().firstNotNullOfOrNull { w -> w.root?.takeIf { watched(it, ask) } }
+
+    private fun isSplit() = halves().isNotEmpty()
+
+    /** Les applis visibles côte à côte, s'il y en a. */
+    private fun halves(): List<AccessibilityWindowInfo> {
         val apps = windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && !it.isInPictureInPictureMode }
-        if (apps.size < 2) return null
+        if (apps.size < 2) return emptyList()
         fun AccessibilityWindowInfo.box() = Rect().also(::getBoundsInScreen)
-        return apps.firstNotNullOfOrNull { w ->
+        return apps.filter { w ->
             val box = w.box()
             val shared = apps.any { it.id != w.id && !Rect.intersects(it.box(), box) }
-            val covered = apps.any { it.layer > w.layer && it.box().contains(box.centerX(), box.centerY()) }
-            if (shared && !covered) w.root?.takeIf(::watched) else null
+            shared && apps.none { it.layer > w.layer && it.box().contains(box.centerX(), box.centerY()) }
         }
     }
 
@@ -226,6 +293,12 @@ class GuardService : AccessibilityService(), VeilActions {
         } else veil.hide()
     }
 
+    private fun clear() {
+        veil.hide()
+        tally.hide()
+        Edition.trace(this, null)
+    }
+
     /** Écoute détaillée seulement dans les applis surveillées : ailleurs, on ne reçoit presque rien. */
     private fun watch() {
         if (app == null) return
@@ -240,7 +313,7 @@ class GuardService : AccessibilityService(), VeilActions {
         engine.busy = false
         handler.removeCallbacks(tick)
         handler.removeCallbacks(lateRefresh)
-        veil.hide()
+        clear()
         listen(QUIET)
     }
 
@@ -249,45 +322,90 @@ class GuardService : AccessibilityService(), VeilActions {
         if (info.eventTypes == types) return
         info.eventTypes = types
         // Regroupés, les évènements d'un défilement continu se remplacent l'un l'autre et la distance se perd.
-        info.notificationTimeout = if (types == DETAILED) 0 else QUIET_TIMEOUT_MS
+        // Ailleurs, chaque milliseconde compte pour voir arriver une appli : seul le contenu des pages est regroupé.
+        info.notificationTimeout = if (types == DETAILED || types == QUIET) 0 else PAGES_TIMEOUT_MS
         serviceInfo = info
     }
 
     private fun refreshSoon() {
-        val wait = lastRead + READ_GAP_MS - SystemClock.elapsedRealtime()
+        val wait = lastRead + gap() - SystemClock.elapsedRealtime()
         if (wait <= 0) refresh()
         else if (!handler.hasCallbacks(lateRefresh)) handler.postDelayed(lateRefresh, wait)
+    }
+
+    /** Lire fait travailler l'appli affichée : souvent quand il peut se passer quelque chose, moins pendant un scroll déjà compté. */
+    private fun gap(): Long = when {
+        sight.doubts -> 80
+        veil.isVisible || onWeb() || app == TargetApp.TIKTOK || decision == Decision.FriendVideo -> 250
+        surface.scrolls -> FULL_GAP_MS
+        else -> 120
     }
 
     private fun refresh() {
         handler.removeCallbacks(lateRefresh)
         if (!screenOn) return
-        val root = visibleRoot() ?: return
-        val current = root.packageName?.toString() ?: return
-        // Volet de notifications, clavier... : on garde l'état en cours.
-        if (current == SYSTEM_UI || current in keyboards || current == packageName) return
-        foreground(current)
-        if (onWeb()) return refreshWeb(root)
-        val app = app ?: return
-        lastRead = SystemClock.elapsedRealtime()
+        if (reading) {
+            readAgain = true
+            return
+        }
+        reading = true
+        val ask = ask()
+        readerHandler.post {
+            // L'appli lue peut disparaître pendant la lecture.
+            val start = SystemClock.elapsedRealtime()
+            val seen = runCatching { look(ask) }.getOrNull()
+            val took = SystemClock.elapsedRealtime() - start
+            handler.post {
+                readMs = took
+                onRead(ask, seen)
+            }
+        }
+    }
 
-        val read = ScreenReader.read(root, app, activity).also { read = it }
-        val screen = ScreenClassifier.classify(read.snapshot)
+    private fun onRead(ask: Ask, seen: Seen?) {
+        reading = false
+        lastRead = SystemClock.elapsedRealtime()
+        if (ask.visit != visit) readAgain = true
+        else if (screenOn) {
+            if (seen != null) take(seen) else if (app != null && !onWeb()) believe(null)
+        }
+        if (readAgain) {
+            readAgain = false
+            refreshSoon()
+        }
+    }
+
+    private fun take(seen: Seen) {
+        // Volet de notifications, clavier... : on garde l'état en cours.
+        inFront = seen.pkg != SYSTEM_UI && seen.pkg !in keyboards && seen.pkg != packageName
+        if (!inFront) return
+        foreground(seen.pkg)
+        inFront = true
+        if (seen.page != null) return takePage(seen.page)
+        if (app != null && seen.read != null) {
+            lastFull = SystemClock.elapsedRealtime()
+            believe(seen.read)
+        }
+    }
+
+    private fun believe(new: ScreenRead?) {
+        if (new != null) read = new
+        val screen = sight.see(SystemClock.elapsedRealtime(), new?.let { ScreenClassifier.classify(it.snapshot) }) ?: return waitClosed()
         val now = now()
         if (screen.surface != surface) {
             surface = screen.surface
             swipes.onEnter(SystemClock.uptimeMillis())
         }
         val decision = guard.onScreen(now, screen)
-        Diagnostic.record(now, read.snapshot, screen, decision)
-        render(decision)
+        if (new != null) Diagnostic.record(now, new.snapshot, screen, decision)
+        val next = surface == Surface.REELS && swipes.onPage(SystemClock.uptimeMillis(), new?.page) && !veil.isVisible
+        render(if (next) guard.onSwipe(now) else decision)
     }
 
-    private fun refreshWeb(root: AccessibilityNodeInfo) {
-        lastRead = SystemClock.elapsedRealtime()
-        val bar = ScreenReader.addressBar(root)
+    private fun takePage(seen: PageRead) {
+        val bar = seen.bar
         typing = bar != null && bar.text == null
-        if (typing) return veil.hide()
+        if (typing) return clear()
         val before = web
         // La barre se cache quand on descend dans la page : on est toujours sur la même.
         val page = if (bar == null) before else Web.page(bar.text.orEmpty())
@@ -296,7 +414,7 @@ class GuardService : AccessibilityService(), VeilActions {
             app = page?.app
             settle()
         }
-        page?.let { read = ScreenReader.readWeb(root, it.app, bar?.place) }
+        page?.let { read = ScreenReader.readWeb(seen.window, it.app, bar?.place) }
         val new = page?.screen?.surface ?: Surface.OTHER
         if (new != surface) {
             surface = new
@@ -312,6 +430,8 @@ class GuardService : AccessibilityService(), VeilActions {
         if (!surface.scrolls || veil.isVisible) return
         // Les carrousels et les stories défilent à l'horizontale.
         if (event.scrollDeltaX != 0 && event.scrollDeltaY == 0) return
+        swipes.onMove(event.eventTime)
+        Diagnostic.recordScroll(now(), event)
         val video = surface == Surface.REELS
         // Dans un navigateur, l'adresse dit quand la vidéo change. Si elle est cachée, c'est la distance.
         if (video && onWeb() && web?.video != null) return
@@ -330,7 +450,7 @@ class GuardService : AccessibilityService(), VeilActions {
         val elapsed = SystemClock.elapsedRealtime().let { t -> (t - lastTick).also { lastTick = t } }
         engine.refresh()
         refresh()
-        if (app == null || visibleRoot()?.packageName?.toString() != pkg) return
+        if (app == null || !inFront) return
         render(guard.onTick(now(), elapsed.coerceAtMost(2 * TICK_MS)))
         if (SystemClock.elapsedRealtime() - lastSave > SAVE_EVERY_MS) {
             lastSave = SystemClock.elapsedRealtime()
@@ -339,9 +459,11 @@ class GuardService : AccessibilityService(), VeilActions {
     }
 
     private fun render(decision: Decision) {
+        this.decision = decision
         val app = app
         atGate = decision is Decision.Gate
-        if (app == null || typing || (decision !is Decision.Gate && decision !is Decision.Blocked)) return veil.hide()
+        if (app == null || typing) return clear()
+        Edition.trace(this, if (engine.admin) "$surface, $decision, lu en $readMs ms" else null)
         val today = guard.today
         val settings = guard.settings
         val info = VeilInfo(
@@ -353,6 +475,8 @@ class GuardService : AccessibilityService(), VeilActions {
             pausesLeft = guard.pauseOffer(now()).left,
         )
         val read = read ?: return
+        if (decision == Decision.Scrolling && settings.counter) tally.show(info, read.window) else tally.hide()
+        if (decision !is Decision.Gate && decision !is Decision.Blocked) return veil.hide()
         // Sans barre d'onglets, on couvre jusqu'en bas : une bande libre suffirait pour scroller.
         val place = Rect(read.window)
         read.tabsTop?.let { place.bottom = it }
@@ -437,7 +561,8 @@ class GuardService : AccessibilityService(), VeilActions {
     override fun onDestroy() {
         runCatching { unregisterReceiver(power) }
         handler.removeCallbacksAndMessages(null)
-        if (::veil.isInitialized) veil.hide()
+        reader.quitSafely()
+        if (::veil.isInitialized) clear()
         engine.busy = false
         if (running === this) save()
         running = null
@@ -448,7 +573,7 @@ class GuardService : AccessibilityService(), VeilActions {
 
     companion object {
         private const val TICK_MS = 1_000L
-        private const val READ_GAP_MS = 500L
+        private const val FULL_GAP_MS = 500L
         private const val SAVE_EVERY_MS = 10_000L
         private const val ASK_AGAIN_MS = 30_000L
         private val OFF_SWITCH_CHECKS = listOf(250L, 700L, 1_600L)
@@ -457,7 +582,7 @@ class GuardService : AccessibilityService(), VeilActions {
         private const val INSTAGRAM_LITE = "com.instagram.lite"
         private const val TIKTOK_INBOX = "https://www.tiktok.com/messages"
         private const val INSTAGRAM_INBOX = "https://www.instagram.com/direct/inbox/"
-        private const val QUIET_TIMEOUT_MS = 100L
+        private const val PAGES_TIMEOUT_MS = 100L
         private const val QUIET = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or AccessibilityEvent.TYPE_WINDOWS_CHANGED
         private const val DETAILED = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED or

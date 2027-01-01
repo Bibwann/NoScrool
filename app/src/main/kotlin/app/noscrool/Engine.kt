@@ -68,12 +68,25 @@ class Engine(
     /** Ce que l'utilisateur a demandé, même si une partie n'arrive que demain. */
     val wanted: Settings get() = store.pending?.first ?: guard.settings
 
+    /** Réglages plus souples choisis mais pas encore gagnés au rouleau. */
+    var draft: Settings? = null
+
+    /** Mode de débogage de la version directe. Il s'éteint tout seul. */
+    val admin: Boolean get() = Edition.ADMIN && store.adminUntil > now()
+
+    /** Juste après l'accord, le temps de s'installer, tout s'applique sans attendre. */
+    private fun isFree(now: Long) = admin || store.agreedAt == 0L || now - store.agreedAt < FREE_MS
+
+    /** Plus souple que ce qui est déjà accordé : il va falloir dérouler. */
+    fun asksEffort(wanted: Settings, now: Long = now()): Boolean =
+        guard.settings.lock && !isFree(now) && this.wanted.tightenedBy(wanted) != wanted
+
     fun request(wanted: Settings, now: Long = now()) {
-        val today = day(now)
-        val current = if (today == store.firstDay(today)) wanted else guard.settings.tightenedBy(wanted)
+        val current = if (isFree(now)) wanted else guard.settings.tightenedBy(wanted)
         store.settings = current
-        store.pending = if (current == wanted) null else wanted to today.plusDays(1)
+        store.pending = if (current == wanted) null else wanted to day(now).plusDays(1)
         guard.settings = current
+        draft = null
     }
 
     fun save(now: Long = now()) {
@@ -90,6 +103,7 @@ class Engine(
         Usage.millis(context, Day.start(now, zone), now)
 
     companion object {
+        private const val FREE_MS = 30 * 60_000L
         private var instance: Engine? = null
 
         fun get(context: Context): Engine =

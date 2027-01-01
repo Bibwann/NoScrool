@@ -53,7 +53,8 @@ class Guard(
     /** Jusqu'à quand l'arrivée depuis une messagerie vaut "vidéo d'un pote". */
     private var friendLinkUntil = 0L
     private var friend = false
-    private var friendSince = 0L
+    private var friendMillis = 0L
+    private var friendLimit = FRIEND_MS
     private var afterFriend = false
 
     /** Vidéo arrivée par un lien d'une autre appli, et dernier moment où tu as scrollé après une comme ça. */
@@ -72,6 +73,7 @@ class Guard(
 
     /** L'appli au premier plan a changé. */
     fun onForeground(now: Long, newPkg: String) {
+        friendLimit = FRIEND_MS
         if (newPkg == pkg) return
         val wasTalking = pkg in MESSENGERS || (app != null && fromMessages)
         pkg = newPkg
@@ -94,6 +96,7 @@ class Guard(
 
     /** Dans un navigateur, l'appli surveillée dépend de la page ouverte. */
     fun onWebPage(now: Long, page: WebPage?): Decision {
+        friendLimit = FRIEND_WEB_MS
         if (app != page?.app) {
             app = page?.app
             friend = false
@@ -101,15 +104,19 @@ class Guard(
             screen = Screen(Surface.OTHER)
             movePause(now, inside = app != null)
         }
-        val before = friend
-        onScreen(now, page?.screen ?: Screen(Surface.OTHER))
-        if (friend && !before) friendSince = now
-        // Un site ne dit pas toujours qu'on est passé à la vidéo suivante : le cadeau a une fin.
-        if (friend && now - friendSince > WEB_FRIEND_MS) {
-            friend = false
-            afterFriend = true
-        }
-        return decide(now)
+        return onScreen(now, page?.screen ?: Screen(Surface.OTHER))
+    }
+
+    /**
+     * L'appli s'ouvre et on ne voit pas encore ce qu'elle affiche : faut-il fermer en attendant ?
+     * Sinon le temps qu'elle charge serait du scroll gratuit. Ne compte rien.
+     */
+    fun opensClosed(now: Long): Boolean {
+        val app = app ?: return false
+        val first = app.opensOn ?: return false
+        roll(now)
+        if (now < friendLinkUntil || isPaused(now) || !settings.watches(app, first)) return false
+        return blockReason(now) != null || gateIsShut(now)
     }
 
     fun onScreen(now: Long, new: Screen): Decision {
@@ -117,7 +124,8 @@ class Guard(
             screen = new
             when (new.surface) {
                 Surface.MESSAGES -> {
-                    fromMessages = true
+                    // Depuis la liste, un doigt sur l'onglet Reels ressemble à une vidéo reçue : il faut une conversation.
+                    fromMessages = !new.viaTab
                     friendLinkUntil = 0L
                     friend = false
                     afterFriend = false
@@ -129,7 +137,7 @@ class Guard(
                     val again = new.viaTab && now - passedLinkAt < LINK_AGAIN_MS
                     byLink = !sent && now < friendLinkUntil && !again
                     friend = sent || byLink
-                    if (friend) today = roll(now).copy(friendVideos = today.friendVideos + 1)
+                    if (friend) gift(now)
                     leftFriendAt = 0L
                     detours = 0
                     fromMessages = false
@@ -144,7 +152,7 @@ class Guard(
                 } else if (!new.viaTab) {
                     // Page web dont on ne voit que le nom du site, ouverte depuis une conversation.
                     friend = true
-                    today = roll(now).copy(friendVideos = today.friendVideos + 1)
+                    gift(now)
                     friendLinkUntil = 0L
                 }
 
@@ -152,6 +160,11 @@ class Guard(
             }
         }
         return decide(now)
+    }
+
+    private fun gift(now: Long) {
+        friendMillis = 0
+        today = roll(now).copy(friendVideos = today.friendVideos + 1)
     }
 
     /** Aller voir le profil et revenir, c'est permis une fois. Ensuite, rien ne dit que c'est encore la même vidéo. */
@@ -194,6 +207,16 @@ class Guard(
             }
 
             Decision.Paused -> count(now, millis = elapsed, paused = true)
+
+            // Une appli ne dit pas toujours qu'on est passé à la vidéo suivante : le cadeau a une fin.
+            Decision.FriendVideo -> {
+                friendMillis += elapsed
+                if (friendMillis > friendLimit) {
+                    friend = false
+                    afterFriend = true
+                }
+            }
+
             else -> Unit
         }
         return decide(now)
@@ -233,6 +256,15 @@ class Guard(
         today = roll(now).run { copy(unguardedMillis = unguardedMillis + millis) }
     }
 
+    /** Mode admin : repart d'une autre journée, sans attente ni coupure en cours. */
+    fun restart(now: Long, stats: DayStats) {
+        today = stats.copy(day = Day.of(now, zone))
+        pause = null
+        gateOpen = false
+        breakUntil = 0L
+        sessionMillis = 0L
+    }
+
     /** Statistiques du jour, remises à zéro si la journée a changé. */
     fun roll(now: Long): DayStats {
         val day = Day.of(now, zone)
@@ -261,11 +293,13 @@ class Guard(
 
         blockReason(now)?.let { (reason, until) -> return Decision.Blocked(reason, until, afterFriend) }
 
+        val shut = gateIsShut(now)
+        return if (afterFriend || shut) Decision.Gate(settings.gateSeconds, afterFriend) else Decision.Scrolling
+    }
+
+    private fun gateIsShut(now: Long): Boolean {
         if (gateOpen && now - lastScrollingAt > GATE_MEMORY_MS) gateOpen = false
-        if (afterFriend || (!gateOpen && settings.gateSeconds > 0)) {
-            return Decision.Gate(settings.gateSeconds, afterFriend)
-        }
-        return Decision.Scrolling
+        return !gateOpen && settings.gateSeconds > 0
     }
 
     private fun blockReason(now: Long): Pair<BlockReason, Long>? = when {
@@ -287,7 +321,10 @@ class Guard(
         const val GATE_MEMORY_MS = 3 * 60_000L
         private const val HALF_DAY_MS = 12 * 3_600_000L
         const val FRIEND_LINK_MS = 8_000L
-        private const val WEB_FRIEND_MS = 3 * 60_000L
+        private const val FRIEND_MS = 10 * 60_000L
+
+        /** Un site montre encore moins bien quand la vidéo change. */
+        private const val FRIEND_WEB_MS = 3 * 60_000L
         private const val LINK_AGAIN_MS = 5 * 60_000L
 
         /** Un écran mal lu une fraction de seconde n'est pas une sortie. */

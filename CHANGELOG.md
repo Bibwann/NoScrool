@@ -1,6 +1,16 @@
 # Changements
 
-## Prochaine version
+## 1.12
+
+- Changer d'onglet, ou swiper après la vidéo d'un pote, ne laisse plus passer de scrolls.
+- Une appli s'ouvre fermée quand ton quota est vide : le chat attend de savoir quel écran s'affiche.
+- Un petit rouleau au bord de l'écran montre ce qu'il te reste pendant que tu scrolles. Il s'enlève dans Réglages.
+- Une vidéo de pote est offerte pendant 10 min au plus, et seulement depuis une conversation ouverte ou un lien reçu.
+- Assouplir une limite demande de dérouler un rouleau, en plus d'attendre le lendemain.
+- Lire l'écran ne ralentit plus le blocage, et l'appli est plus légère.
+- Mode admin provisoire pour débuguer (version directe) : sept touches sur le numéro de version.
+
+## 1.11
 
 - Sur Android 17, les mises à jour n'ont plus besoin d'être confirmées une par une.
 

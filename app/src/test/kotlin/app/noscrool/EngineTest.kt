@@ -6,7 +6,9 @@ import app.noscrool.core.DayStats
 import app.noscrool.core.Settings
 import app.noscrool.core.TargetApp
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -56,11 +58,16 @@ class EngineTest {
     fun `apres l'installation, assouplir attend le lendemain`() {
         val now = System.currentTimeMillis()
         val engine = Engine(store) { zone }
+        store.agreedAt = now
         engine.request(Settings.STRICT, now)
-        assertEquals("le premier jour, tout est libre", Settings.STRICT, engine.guard.settings)
+        assertEquals("juste après l'accord, tout est libre", Settings.STRICT, engine.guard.settings)
+        assertFalse(engine.asksEffort(Settings.SOFT, now))
         assertNull(store.pending)
 
+        assertTrue("assouplir demande un effort", engine.asksEffort(Settings.SOFT, now + 2 * dayMs))
+        assertFalse("durcir, non", engine.asksEffort(Settings.STRICT.copy(scrollsPerDay = 10), now + 2 * dayMs))
         engine.request(Settings.SOFT, now + 2 * dayMs)
+        assertFalse("déjà gagné", engine.asksEffort(Settings.RECOMMENDED, now + 2 * dayMs))
         assertEquals(20, engine.guard.settings.scrollsPerDay)
         assertEquals(Settings.SOFT, engine.wanted)
 
@@ -88,6 +95,7 @@ class EngineTest {
         val now = LocalDate.of(2027, 1, 15).atTime(15, 0).atZone(zone).toInstant().toEpochMilli()
         val day = LocalDate.of(2027, 1, 15)
         store.firstDay(day.minusDays(9))
+        store.agreedAt = 1
         store.zone = zone
         val engine = Engine(store) { phone }
         engine.refresh(now)

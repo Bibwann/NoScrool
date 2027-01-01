@@ -14,6 +14,7 @@ import app.noscrool.core.Web
  * @param searchBottom bas de la barre de recherche ou d'adresse, idem
  * @param storiesBottom bas de la rangée de stories, idem
  * @param messages bouton qui mène aux messages
+ * @param page de quoi reconnaître la vidéo affichée au centre, quand elles s'enchaînent
  */
 class ScreenRead(
     val snapshot: ScreenSnapshot,
@@ -22,6 +23,7 @@ class ScreenRead(
     val searchBottom: Int?,
     val storiesBottom: Int?,
     val messages: AccessibilityNodeInfo?,
+    val page: Int? = null,
 )
 
 object ScreenReader {
@@ -31,6 +33,20 @@ object ScreenReader {
         "pivot_bar", "bottom_bar_container", // YouTube
     )
     private val MESSAGES = setOf("direct_tab", "action_bar_inbox_button")
+
+    /** Ce qui annonce du scroll : un lecteur, ou un onglet s'il est choisi. */
+    private val PLAYERS = mapOf(
+        TargetApp.INSTAGRAM to listOf("clips_viewer_view_pager"),
+        TargetApp.YOUTUBE to listOf("reel_recycler", "reel_player_page_container"),
+    )
+    private val SCROLLING_TABS = mapOf(TargetApp.INSTAGRAM to listOf("clips_tab", "feed_tab", "search_tab"))
+
+    /** Bien plus léger que [read] : demande seulement si un écran à scroll vient d'arriver. */
+    fun mayScroll(root: AccessibilityNodeInfo, app: TargetApp): Boolean {
+        fun find(id: String) = root.findAccessibilityNodeInfosByViewId("${root.packageName}:id/$id").orEmpty().filter { it.isVisibleToUser }
+        return PLAYERS[app].orEmpty().any { find(it).isNotEmpty() } ||
+            SCROLLING_TABS[app].orEmpty().any { id -> find(id).any { it.isSelected } }
+    }
 
     /** Textes affichés. Sert uniquement dans les réglages d'Android, pour le verrou. */
     fun texts(root: AccessibilityNodeInfo): List<String> {
@@ -69,8 +85,7 @@ object ScreenReader {
     }
 
     /** Navigateur : on laisse la barre d'adresse libre, en haut ou en bas, pour pouvoir partir. */
-    fun readWeb(root: AccessibilityNodeInfo, app: TargetApp, address: Rect?): ScreenRead {
-        val screen = Rect().also(root::getBoundsInScreen)
+    fun readWeb(screen: Rect, app: TargetApp, address: Rect?): ScreenRead {
         val onTop = address != null && address.centerY() < screen.centerY()
         return ScreenRead(
             ScreenSnapshot(app), screen,
@@ -84,7 +99,7 @@ object ScreenReader {
         val ids = HashSet<String>()
         val selectedIds = HashSet<String>()
         val selectedLabels = HashSet<String>()
-        var pager = false
+        var pager: AccessibilityNodeInfo? = null
         var tabsTop: Int? = null
         var searchBottom: Int? = null
         var storiesBottom: Int? = null
@@ -125,17 +140,34 @@ object ScreenReader {
                         }
                     }
                 }
-                if (!pager && node.isScrollable && isPagerClass(node.className) && box.height() >= screen.height() * 6 / 10) {
-                    pager = true
-                }
+                val tall = box.height() >= screen.height() * 6 / 10
+                if (pager == null && tall && (id in VIDEO_PAGERS || node.isScrollable && isPagerClass(node.className))) pager = node
             }
             for (i in 0 until node.childCount) node.getChild(i)?.let(queue::add)
         }
 
         return ScreenRead(
-            ScreenSnapshot(app, activity, ids, selectedIds, selectedLabels, pager, lite = root.packageName?.endsWith(".lite") == true),
-            screen, tabsTop, searchBottom, storiesBottom, messages,
+            ScreenSnapshot(app, activity, ids, selectedIds, selectedLabels, pager != null, lite = root.packageName?.endsWith(".lite") == true),
+            screen, tabsTop, searchBottom, storiesBottom, messages, pager?.let(::pageOf),
         )
+    }
+
+    /** Chaque vidéo a sa propre vue dans la pile : quand celle du centre change, tu es passé à une autre. */
+    private fun pageOf(pager: AccessibilityNodeInfo): Int? {
+        val box = Rect().also(pager::getBoundsInScreen)
+        val x = box.centerX()
+        val y = box.centerY()
+        var node = pager
+        repeat(3) {
+            val page = (0 until node.childCount).firstNotNullOfOrNull { i ->
+                node.getChild(i)?.takeIf { child -> child.getBoundsInScreen(box).let { box.contains(x, y) } }
+            } ?: return null
+            // La pile est parfois rangée dans une autre vue.
+            val isStack = page.isScrollable || isPagerClass(page.className) || page.className?.contains("RecyclerView") == true
+            if (!isStack) return page.hashCode()
+            node = page
+        }
+        return null
     }
 
     /** La rangée de stories : une bande basse qui défile sur le côté, tout en haut. Reconnue à sa forme si son nom change. */

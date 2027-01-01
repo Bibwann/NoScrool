@@ -10,7 +10,7 @@ Aucune autorité de santé ne fixe un nombre de scrolls ou de minutes par jour p
 | Coupure de 15 min après 10 min | Choix de bon sens, aucune étude ne donne ces chiffres |
 | Nuit de 22 h 30 à 7 h | Études sur l'écran au lit ; les heures sont à adapter aux tiennes |
 | 3 pauses par jour | Choix pratique, aucune étude |
-| Assouplir attend le lendemain | Choix de conception, pour ne pas céder sur le moment |
+| Assouplir demande un effort et attend le lendemain | Choix de conception, pour ne pas céder sur le moment |
 
 ## Les sources
 

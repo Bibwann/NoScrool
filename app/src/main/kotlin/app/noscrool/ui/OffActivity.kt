@@ -16,18 +16,22 @@ import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowManager
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.Toast
 import app.noscrool.Engine
 import app.noscrool.R
 import app.noscrool.guard.GuardService
 
 /**
  * Éteindre NoScrool, volontairement pénible : vider le rouleau au doigt, puis recopier une phrase.
+ * Assouplir les réglages ne demande que le rouleau.
  * Toujours faisable jusqu'au bout. Quitter l'écran remet tout à zéro.
  */
 class OffActivity : Activity() {
     private val engine by lazy { Engine.get(this) }
     private val store get() = engine.store
     private val handler = Handler(Looper.getMainLooper())
+    private val loosens by lazy { intent.getBooleanExtra(LOOSEN, false) }
+    private val stay get() = if (loosens) "Laisser comme avant" else "Laisser NoScrool allumé"
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -44,20 +48,21 @@ class OffActivity : Activity() {
     private fun words(): LinearLayout = column(24)
 
     private fun unrollEverything() {
-        val meters = (METERS + EXTRA_METERS * store.offCount).coerceAtMost(MAX_METERS)
+        val times = if (loosens) store.loosenCount else store.offCount
+        val meters = (METERS + EXTRA_METERS * times).coerceAtMost(MAX_METERS)
         val left = text("", 18f, R.color.on_wall)
         fun say(n: Int) {
             left.text = unbroken("Encore ${plural(n, "mètre")}. Si tu lâches, le chat rembobine.")
         }
         say(meters)
         val roll = PullRoll(this, meters) { n ->
-            if (n == 0) handler.postDelayed(::copySentence, 700) else say(n)
+            if (n == 0) handler.postDelayed(::unrolled, 700) else say(n)
         }
         val words = words().apply {
             setBackgroundColor(getColor(R.color.floor))
             add(title("Déroule tout", 42f, R.color.on_wall))
             add(left, top = 8)
-            add(button("Laisser NoScrool allumé", true, wall = true) { finish() }, top = 20)
+            add(button(stay, true, wall = true) { finish() }, top = 20)
             val other = link("Je ne peux pas dérouler", wall = true) { waitInstead() }
             add(other, top = 4, width = WRAP_CONTENT).center()
         }
@@ -79,14 +84,25 @@ class OffActivity : Activity() {
                 add(title("Alors attends", 42f, R.color.on_wall))
                 add(count, top = 12)
                 add(text("Garde cet écran ouvert jusqu'à zéro.", 18f, R.color.on_wall), top = 12)
-                add(button("Laisser NoScrool allumé", true, wall = true) { finish() }, top = 20)
+                add(button(stay, true, wall = true) { finish() }, top = 20)
             },
         )
         fun tick(left: Int) {
             count.text = "$left"
-            if (left > 0) handler.postDelayed({ tick(left - 1) }, 1_000) else copySentence()
+            if (left > 0) handler.postDelayed({ tick(left - 1) }, 1_000) else unrolled()
         }
         tick(WAIT_SECONDS)
+    }
+
+    private fun unrolled() = if (loosens) loosen() else copySentence()
+
+    private fun loosen() {
+        engine.draft?.let {
+            engine.request(it)
+            store.loosenCount += 1
+            Toast.makeText(this, "C'est noté. Ça s'appliquera demain à 4 h.", Toast.LENGTH_LONG).show()
+        }
+        finish()
     }
 
     private fun copySentence() {
@@ -152,6 +168,10 @@ class OffActivity : Activity() {
         private const val EXTRA_METERS = 4
         private const val MAX_METERS = 40
         private const val WAIT_SECONDS = 180
+        private const val LOOSEN = "loosen"
+
+        fun loosen(context: Context): Intent = Intent(context, OffActivity::class.java).putExtra(LOOSEN, true)
+
         const val SENTENCE = "Je coupe NoScrool pour pouvoir scroller"
 
         fun same(typed: String, wanted: String): Boolean = typed.trim().trimEnd('.').equals(wanted, ignoreCase = true)

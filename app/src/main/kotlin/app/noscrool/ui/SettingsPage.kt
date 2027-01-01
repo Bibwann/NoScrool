@@ -19,21 +19,29 @@ import app.noscrool.guard.Diagnostic
 import app.noscrool.guard.GuardService
 
 fun MainActivity.settingsPage(engine: Engine): Sheet = Sheet(this).apply {
-    val s = engine.wanted
+    val s = engine.draft ?: engine.wanted
     fun change(new: Settings) {
-        engine.request(new)
+        if (engine.asksEffort(new)) engine.draft = new else engine.request(new)
         render()
+    }
+
+    val admin = Edition.admin(this@settingsPage, engine, ::render)
+    if (admin != null) {
+        add(admin)
+        perforation()
     }
 
     val missing = rights().any { it.isNeeded && !it.isGiven }
     if (missing) {
-        rightsList(this, first = true)
+        rightsList(this, first = admin == null)
         perforation()
     }
-    add(title("Limites", if (missing) 25f else 40f), top = if (missing) 22 else 0)
+    val second = missing || admin != null
+    add(title("Limites", if (second) 25f else 40f), top = if (second) 22 else 0)
     add(
         text(
             if (engine.store.pending != null) "Une partie de tes changements est plus souple : elle s'appliquera demain à 4 h."
+            else if (engine.guard.settings.lock) "Plus strict : tout de suite. Plus souple : il faut dérouler un rouleau, et ça s'applique demain à 4 h."
             else "Plus strict : tout de suite. Plus souple : demain à 4 h, pour ne pas céder sur le moment.",
             17f, voice = if (engine.store.pending != null) Voice.STRONG else Voice.BODY,
         ),
@@ -46,7 +54,7 @@ fun MainActivity.settingsPage(engine: Engine): Sheet = Sheet(this).apply {
             listOf("Strict" to Settings.STRICT, "Conseillé" to Settings.RECOMMENDED, "Doux" to Settings.SOFT)
                 .forEachIndexed { i, (name, preset) ->
                     val kept = preset.copy(
-                        apps = s.apps, limitFeed = s.limitFeed, limitExplore = s.limitExplore, limitWeb = s.limitWeb, lock = s.lock,
+                        apps = s.apps, limitFeed = s.limitFeed, limitExplore = s.limitExplore, limitWeb = s.limitWeb, counter = s.counter, lock = s.lock,
                         nightEnabled = s.nightEnabled, nightStart = s.nightStart, nightEnd = s.nightEnd,
                     )
                     val b = button(name, primary = s == kept) { change(kept) }
@@ -82,6 +90,7 @@ fun MainActivity.settingsPage(engine: Engine): Sheet = Sheet(this).apply {
         add(toggle("Explorer Instagram", s.limitExplore) { change(s.copy(limitExplore = it)) })
     }
     add(toggle("Les mêmes sites dans le navigateur", s.limitWeb) { change(s.copy(limitWeb = it)) })
+    add(toggle("Afficher ce qu'il reste pendant le scroll", s.counter) { change(s.copy(counter = it)) })
 
     Edition.updates(this@settingsPage)?.let {
         perforation()
@@ -103,7 +112,7 @@ fun MainActivity.settingsPage(engine: Engine): Sheet = Sheet(this).apply {
     add(toggle("Rendre l'arrêt pénible", s.lock) { change(s.copy(lock = it)) }, top = 6)
     add(
         text(
-            if (s.lock) "Il faut vider tout un rouleau au doigt, puis recopier une phrase. ${if (Edition.GUARDS_SETTINGS) "Pareil si tu passes par les réglages d'Android. " else ""}Chaque fois, le rouleau s'allonge."
+            if (s.lock) "Pour assouplir une limite, il faut vider un rouleau au doigt. Pour éteindre, il faut aussi recopier une phrase. ${if (Edition.GUARDS_SETTINGS) "Pareil si tu passes par les réglages d'Android. " else ""}Chaque fois, le rouleau s'allonge."
             else "Un simple bouton suffit, ici ou dans les réglages d'Android.",
             17f,
         ),
@@ -123,13 +132,14 @@ fun MainActivity.settingsPage(engine: Engine): Sheet = Sheet(this).apply {
 
     perforation()
     add(title("À propos"), top = 22)
-    add(
+    val about = add(
         text(
             "Version ${BuildConfig.VERSION_NAME}. NoScrool n'est lié ni à Instagram, ni à TikTok, ni à YouTube. Ce n'est pas un dispositif médical.",
             17f,
         ),
         top = 6,
     )
+    Edition.hideAdminBehind(about, engine, ::render)
     LegalActivity.Page.entries.forEachIndexed { i, page ->
         add(link(page.label) { startActivity(LegalActivity.open(context, page)) }, top = if (i == 0) 6 else 0, width = LinearLayout.LayoutParams.WRAP_CONTENT)
     }

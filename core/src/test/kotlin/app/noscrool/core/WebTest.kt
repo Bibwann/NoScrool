@@ -96,8 +96,8 @@ class WebFriendTest {
         val t = linkFrom("com.whatsapp")
         val page = Web.page("tiktok.com")
         guard.onWebPage(t, page)
-        assertEquals(Decision.FriendVideo, guard.onWebPage(t + 170_000, page))
-        assertIs<Decision.Blocked>(guard.onWebPage(t + 181_000, page))
+        assertEquals(Decision.FriendVideo, guard.onTick(t + 170_000, 170_000))
+        assertIs<Decision.Blocked>(guard.onTick(t + 181_000, 11_000))
     }
 
     @Test

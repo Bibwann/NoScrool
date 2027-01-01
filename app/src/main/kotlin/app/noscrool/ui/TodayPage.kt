@@ -93,7 +93,7 @@ private fun Activity.setup(sheet: Sheet) = with(sheet) {
     add(button("Ouvrir Accessibilité", true) { openAccessibility() }, top = 16)
     add(
         text(
-            "Android affiche « Paramètre restreint » ? Dans les infos de l'appli, touche les trois points en haut à droite, " +
+            "Android refuse l'accès ? Dans les infos de l'appli, touche les trois points en haut à droite, " +
                 "puis « Autoriser les paramètres restreints », et réessaie.",
             16f, R.color.muted,
         ),

@@ -20,6 +20,7 @@ private val REELS_TAB = Screen(Surface.REELS, viaTab = true)
 private val REELS = Screen(Surface.REELS)
 private val FEED = Screen(Surface.FEED, viaTab = true)
 private val DM = Screen(Surface.MESSAGES)
+private val INBOX = Screen(Surface.MESSAGES, viaTab = true)
 private val OTHER = Screen(Surface.OTHER)
 
 private fun at(hour: Int, minute: Int = 0, day: Int = 15): Long =
@@ -165,6 +166,43 @@ class GuardTest {
         assertEquals(Decision.Scrolling, p.see(REELS_TAB))
         p.see(DM); p.see(FEED)
         assertEquals(Decision.Scrolling, p.see(REELS))
+    }
+
+    @Test
+    fun `l'onglet Reels touche depuis la liste des messages n'offre rien, meme lu trop tot`() {
+        val p = Phone(Settings(gateSeconds = 0, scrollsPerDay = 0))
+        p.open(IG); p.see(DM); p.see(INBOX)
+        // La vidéo est là avant que l'onglet soit marqué comme choisi.
+        assertIs<Decision.Blocked>(p.see(REELS))
+        assertIs<Decision.Blocked>(p.see(REELS_TAB))
+        assertEquals(0, p.guard.today.friendVideos)
+    }
+
+    @Test
+    fun `la video d'un pote ne reste pas gratuite plus de 10 minutes`() {
+        val p = Phone(Settings(gateSeconds = 0, scrollsPerDay = 0))
+        p.open(IG); p.see(DM); p.see(REELS)
+        assertEquals(Decision.FriendVideo, p.watch(600))
+        assertIs<Decision.Blocked>(p.watch(1))
+        p.see(DM)
+        assertEquals(Decision.FriendVideo, p.see(REELS), "la suivante repart de zéro")
+        assertEquals(Decision.FriendVideo, p.watch(100))
+    }
+
+    @Test
+    fun `une appli s'ouvre fermee si son premier ecran le serait`() {
+        fun Phone.closed(pkg: String): Boolean { open(pkg); return guard.opensClosed(now) }
+        val p = Phone(Settings(gateSeconds = 0, scrollsPerDay = 0))
+        assertTrue(p.closed(IG))
+        assertTrue(p.closed(TT))
+        assertFalse(p.closed(YT), "l'accueil de YouTube est libre")
+        p.open(WHATSAPP)
+        assertFalse(p.closed(IG), "un lien reçu s'ouvre sans attendre")
+        assertEquals(0, p.guard.today.blocks, "rien n'est compté")
+
+        assertFalse(Phone().closed(IG), "il reste du quota")
+        assertTrue(Phone(Settings(gateSeconds = 8)).closed(IG), "l'attente n'a pas été faite")
+        assertFalse(Phone(Settings(gateSeconds = 0, scrollsPerDay = 0, limitFeed = false)).closed(IG))
     }
 
     @Test
@@ -366,6 +404,63 @@ class SwipeCounterTest {
     }
 }
 
+class SwipeByPageTest {
+    private val c = SwipeCounter().apply { onEnter(0) }
+
+    @Test
+    fun `une appli muette est suivie a ses pages`() {
+        assertFalse(c.onPage(2_000, 1), "la première page est celle où l'on arrive")
+        assertFalse(c.onPage(2_200, 1))
+        assertFalse(c.onPage(2_300, null), "illisible un instant")
+        assertTrue(c.onPage(2_500, 2))
+        assertTrue(c.onPage(4_000, 1))
+    }
+
+    @Test
+    fun `une video deja comptee ne l'est pas deux fois`() {
+        c.onPage(900, 1)
+        c.onMove(2_000)
+        assertTrue(c.onScrollEvent(2_000, true, 0, 1))
+        assertFalse(c.onPage(2_200, 2))
+        assertTrue(c.onPage(2_900, 3), "celle-ci n'a pas été annoncée")
+    }
+
+    @Test
+    fun `une page remplacee sans doigt sur l'ecran n'est pas un scroll`() {
+        c.onPage(900, 1)
+        c.onMove(1_000)
+        assertFalse(c.onPage(20_000, 2))
+    }
+}
+
+class SightTest {
+    private val sight = Sight()
+
+    @Test
+    fun `entre deux onglets, on garde ce qu'on savait`() {
+        assertEquals(FEED, sight.see(0, FEED))
+        assertEquals(FEED, sight.see(100, null))
+        assertEquals(FEED, sight.see(900, null))
+        assertEquals(REELS_TAB, sight.see(1_000, REELS_TAB))
+    }
+
+    @Test
+    fun `mais pas longtemps`() {
+        sight.see(0, FEED)
+        sight.see(100, null)
+        assertTrue(sight.doubts)
+        assertEquals(OTHER, sight.see(100 + Sight.HOLD_MS, null))
+        assertFalse(sight.doubts)
+    }
+
+    @Test
+    fun `une appli qui s'ouvre a plus de temps`() {
+        sight.onAppOpened(0)
+        assertEquals(null, sight.see(2_000, null))
+        assertEquals(OTHER, sight.see(3_000, null))
+    }
+}
+
 class ScreenClassifierTest {
     private fun ig(vararg ids: String, tab: String? = null) =
         ScreenClassifier.classify(ScreenSnapshot(TargetApp.INSTAGRAM, ids = ids.toSet(), selectedIds = setOfNotNull(tab)))
@@ -383,8 +478,11 @@ class ScreenClassifierTest {
         assertEquals(OTHER, ig("row_feed_button_like", "action_bar_button_back", tab = "feed_tab"))
         assertEquals(OTHER, ig("profile_header_bio_text", tab = "profile_tab"))
         assertEquals(OTHER, ig("reel_viewer_root"), "les stories ne sont pas du scroll infini")
-        assertEquals(Surface.EXPLORE, ig("grid_card_layout_container", tab = "search_tab").surface)
+        assertEquals(Surface.EXPLORE, ig("grid_card_layout_container", tab = "search_tab")?.surface)
         assertEquals(OTHER, ig("row_search_user_container", tab = "search_tab"))
+        assertEquals(INBOX, ig("direct_inbox_list", "tab_bar", tab = "direct_tab"))
+        assertEquals(FEED, ig("row_feed_button_like"), "le fil cache la barre d'onglets quand on descend")
+        assertEquals(null, ig("loading_spinner"))
     }
 
     @Test
@@ -392,6 +490,7 @@ class ScreenClassifierTest {
         fun yt(vararg ids: String) = ScreenClassifier.classify(ScreenSnapshot(TargetApp.YOUTUBE, ids = ids.toSet()))
         assertEquals(REELS, yt("reel_recycler"))
         assertEquals(OTHER, yt("watch_player", "results"))
+        assertEquals(null, yt(), "rien d'affiché encore")
     }
 
     @Test
@@ -399,6 +498,7 @@ class ScreenClassifierTest {
         assertEquals(REELS_TAB, tt(label = "accueil"))
         assertEquals(DM, tt(label = "boîte de réception, 3 nouvelles"))
         assertEquals(OTHER, tt(label = "profil"))
+        assertEquals(null, tt(pager = false), "entre deux écrans")
         assertEquals(DM, tt(activity = "com.ss.android.ugc.aweme.im.sdk.chat.ChatRoomActivity", pager = false))
         assertEquals(REELS, tt(activity = "com.ss.android.ugc.aweme.detail.ui.DetailActivity"))
     }

@@ -26,7 +26,7 @@ class Store(context: Context) {
         get() = read("pending")?.let { settingsOf(it) to LocalDate.ofEpochDay(it.getLong("day")) }
         set(value) = write("pending", value?.let { (s, day) -> s.json().put("day", day.toEpochDay()) })
 
-    /** Le jour d'installation, les réglages sont libres. */
+    /** Le jour d'installation est incomplet : il ne compte pas dans les moyennes. */
     fun firstDay(today: LocalDate): LocalDate {
         if (!prefs.contains("firstDay")) prefs.edit().putLong("firstDay", today.toEpochDay()).apply()
         return LocalDate.ofEpochDay(prefs.getLong("firstDay", today.toEpochDay()))
@@ -67,6 +67,15 @@ class Store(context: Context) {
     var offAt: Long
         get() = prefs.getLong("offAt", 0)
         set(value) = prefs.edit().putLong("offAt", value).apply()
+
+    /** Fois où tu as assoupli les réglages : le rouleau à dérouler s'allonge. */
+    var loosenCount: Int
+        get() = prefs.getInt("loosenCount", 0)
+        set(value) = prefs.edit().putInt("loosenCount", value).apply()
+
+    var adminUntil: Long
+        get() = prefs.getLong("adminUntil", 0)
+        set(value) = prefs.edit().putLong("adminUntil", value).apply()
 
     /** Nombre d'extinctions : chaque fois, le rouleau à dérouler est plus long. */
     var offCount: Int
@@ -122,6 +131,7 @@ class Store(context: Context) {
             .put("limitFeed", limitFeed)
             .put("limitExplore", limitExplore)
             .put("limitWeb", limitWeb)
+            .put("counter", counter)
             .put("lock", lock)
 
         fun settingsOf(j: JSONObject): Settings {
@@ -142,6 +152,7 @@ class Store(context: Context) {
                 limitFeed = j.optBoolean("limitFeed", d.limitFeed),
                 limitExplore = j.optBoolean("limitExplore", d.limitExplore),
                 limitWeb = j.optBoolean("limitWeb", d.limitWeb),
+                counter = j.optBoolean("counter", d.counter),
                 lock = j.optBoolean("lock", d.lock),
             )
         }

@@ -5,12 +5,13 @@
 Appli Android qui limite le scroll dans Instagram, TikTok et YouTube, dans les applis comme dans le navigateur, sans bloquer les messages.
 
 - **Quota par jour** : 60 scrolls et 30 min par défaut, communs aux trois applis. Le premier atteint bloque. La journée change à 4 h.
-- **Vidéos des potes** : une vidéo ouverte depuis une conversation (Instagram, TikTok) ou un lien reçu sur WhatsApp, Messenger, Discord, Telegram, Signal, Snapchat ou SMS passe toujours, même quota épuisé et même la nuit. Au premier swipe vers la suivante, c'est du scroll.
+- **Vidéos des potes** : une vidéo ouverte depuis une conversation (Instagram, TikTok) ou un lien reçu sur WhatsApp, Messenger, Discord, Telegram, Signal, Snapchat ou SMS passe toujours, même quota épuisé et même la nuit, pendant 10 min au plus. Au premier swipe vers la suivante, c'est du scroll.
+- **Compteur** : un petit rouleau au bord de l'écran montre ce qu'il te reste pendant que tu scrolles.
 - **Attente** de 8 s avant de commencer à scroller, avec « Non merci » en premier.
 - **Coupure** de 15 min après 10 min d'affilée.
 - **Nuit** : scroll bloqué de 22 h 30 à 7 h.
 - **Pauses** : 3 par jour, de 5 à 15 min (5 max la nuit). Il faut donner une raison et attendre 10 s, puis 30 s, puis 60 s. La pause se ferme seule à la fin, ou 2 min après avoir quitté les applis.
-- **Réglages** : plus strict s'applique tout de suite, plus souple le lendemain. Le jour d'installation, tout est libre.
+- **Réglages** : plus strict s'applique tout de suite. Plus souple demande de vider un rouleau au doigt, puis attend le lendemain. Pendant la demi-heure qui suit l'accord, tout est libre.
 - **Arrêt pénible** : pour éteindre l'appli, il faut vider un rouleau de 12 m au doigt (le chat rembobine si tu lâches), puis recopier une phrase. Le même écran apparaît si tu passes par les réglages d'Android pour la couper ou la désinstaller. Il y a toujours une sortie, et ça se décoche dans Réglages.
 - **Surveillance** : si le téléphone éteint le blocage, une notification te prévient, et le temps passé dans les applis pendant ce temps est affiché.
 - **Bilan santé** : analyse de tes 7 derniers jours et résumé des études, voir [docs/sante.md](docs/sante.md).
@@ -57,9 +58,11 @@ Garde une copie de la clé et ne la mets jamais dans le dépôt, qui est public.
 
 Instagram, TikTok et YouTube changent leurs écrans sans prévenir. Dans Réglages, lance le diagnostic, passe par les écrans qui posent problème, puis copie le résultat. Il contient des identifiants techniques et le nom des onglets, pas les messages. Les règles à corriger sont dans [`Screen.kt`](core/src/main/kotlin/app/noscrool/core/Screen.kt).
 
+Dans la version directe, sept touches sur le numéro de version ouvrent pour une heure un mode admin : il affiche l'écran reconnu et remet les compteurs à zéro. Il est provisoire et sera retiré.
+
 ## Ce qui n'est pas couvert
 
-- L'appli a été essayée sur de fausses applis qui imitent les vraies, pas encore sur Instagram, TikTok et YouTube eux-mêmes.
+- Les essais avant chaque version se font sur de fausses applis qui imitent les vraies. Instagram, TikTok et YouTube peuvent se comporter un peu autrement.
 - Un navigateur absent de la [liste](core/src/main/kotlin/app/noscrool/core/Web.kt), ou un site épinglé à l'écran d'accueil, qui n'a pas de barre d'adresse.
 - Dans un navigateur, les minutes sont comptées, les scrolls seulement si le site le laisse voir. La vidéo d'un pote y passe 3 min au maximum.
 - Sur Android 12 et moins, ou sans connexion, avancer l'heure à la main puis redémarrer le téléphone donne le quota du lendemain. Sans redémarrer, ou en changeant de fuseau horaire, non.

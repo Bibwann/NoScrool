@@ -20,6 +20,8 @@ data class Settings(
     val limitExplore: Boolean = true,
     /** Les mêmes sites dans un navigateur. */
     val limitWeb: Boolean = true,
+    /** Le petit rouleau qui dit combien il reste, pendant que tu scrolles. */
+    val counter: Boolean = true,
     /** Éteindre l'appli demande un effort, même en passant par les réglages d'Android. */
     val lock: Boolean = true,
 ) {
@@ -76,6 +78,7 @@ data class Settings(
             limitFeed = limitFeed || wanted.limitFeed,
             limitExplore = limitExplore || wanted.limitExplore,
             limitWeb = limitWeb || wanted.limitWeb,
+            counter = wanted.counter,
             lock = lock || wanted.lock,
         )
     }

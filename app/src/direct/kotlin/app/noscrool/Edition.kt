@@ -7,6 +7,9 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import android.view.View
+import app.noscrool.admin.Trace
+import app.noscrool.admin.adminPanel
+import app.noscrool.admin.knock
 import app.noscrool.ui.Right
 import app.noscrool.ui.add
 import app.noscrool.ui.button
@@ -20,6 +23,15 @@ import app.noscrool.update.Updater
 object Edition {
     /** Poser un écran sur les pages d'Android qui éteignent ou désinstallent l'appli. */
     const val GUARDS_SETTINGS = true
+
+    /** Provisoire, pour débuguer. À retirer, avec le dossier admin, avant une vraie sortie. */
+    const val ADMIN = true
+
+    fun admin(activity: Activity, engine: Engine, render: () -> Unit): View? = if (engine.admin) adminPanel(activity, engine, render) else null
+
+    fun hideAdminBehind(view: View, engine: Engine, render: () -> Unit) = knock(view, engine, render)
+
+    fun trace(service: Context, text: String?) = Trace.show(service, text)
 
     fun start(context: Context) = UpdateJob.schedule(context)
 
