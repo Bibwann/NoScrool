@@ -22,6 +22,8 @@ android {
     defaultConfig {
         applicationId = "app.noscrool"
         minSdk = 29
+        // Exigé par le Play Store. En direct, trop bas, Android demanderait de confirmer chaque mise à jour.
+        targetSdk = 36
         versionCode = build
         versionName = "1.$build"
         buildConfigField("String", "REPO", "\"${providers.gradleProperty("noscrool.repo").get()}\"")
@@ -29,17 +31,8 @@ android {
 
     flavorDimensions += "store"
     productFlavors {
-        create("direct") {
-            dimension = "store"
-            // 34 et pas plus : à partir de 35, Android peut refuser de couper le son des autres applis
-            // quand l'écran de blocage s'affiche.
-            targetSdk = 34
-        }
-        create("play") {
-            dimension = "store"
-            // Exigé par le Play Store pour toute nouvelle appli.
-            targetSdk = 36
-        }
+        create("direct") { dimension = "store" }
+        create("play") { dimension = "store" }
     }
 
     // Les textes légaux affichés dans l'appli sont ceux du dépôt.
@@ -68,8 +61,8 @@ android {
     }
 
     lint {
-        // La version directe garde volontairement une cible plus ancienne. L'appli n'existe qu'en français.
-        disable += setOf("OldTargetApi", "ExpiredTargetSdkVersion", "SetTextI18n", "HardcodedText")
+        // L'appli n'existe qu'en français.
+        disable += setOf("SetTextI18n", "HardcodedText")
     }
 
     testOptions {
