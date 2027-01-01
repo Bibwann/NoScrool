@@ -56,6 +56,14 @@ class Engine(val store: Store, private val currentZone: () -> ZoneId = ZoneId::s
         store.pause = guard.pause
     }
 
+    /** Temps passé aujourd'hui dans les applis depuis le dernier signe de vie du blocage. */
+    fun unguardedSince(context: Context, now: Long = System.currentTimeMillis()): Long =
+        if (store.aliveAt == 0L) 0 else Usage.millis(context, maxOf(store.aliveAt, Day.start(now, zone)), now)
+
+    /** Temps total dans les applis aujourd'hui, messages et vidéos normales compris. */
+    fun totalToday(context: Context, now: Long = System.currentTimeMillis()): Long =
+        Usage.millis(context, Day.start(now, zone), now)
+
     companion object {
         private var instance: Engine? = null
 

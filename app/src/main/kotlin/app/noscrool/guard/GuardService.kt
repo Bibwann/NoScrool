@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.graphics.Rect
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -16,11 +17,14 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.InputMethodManager
 import app.noscrool.Engine
+import app.noscrool.R
 import app.noscrool.core.Decision
+import app.noscrool.core.OffSwitch
 import app.noscrool.core.ScreenClassifier
 import app.noscrool.core.Surface
 import app.noscrool.core.SwipeCounter
 import app.noscrool.core.TargetApp
+import app.noscrool.ui.OffActivity
 import app.noscrool.ui.PauseActivity
 
 /** Regarde quelle partie de l'appli est affichée, compte les scrolls, et pose l'écran de blocage. */
@@ -37,6 +41,9 @@ class GuardService : AccessibilityService(), VeilActions {
     private var surface = Surface.OTHER
     private var read: ScreenRead? = null
     private var screenOn = true
+
+    /** Tu viens d'allumer le service : la page de réglages sous tes yeux n'est pas une tentative de l'éteindre. */
+    private var justTurnedOn = false
 
     private var lastRead = 0L
     private var lastTick = 0L
@@ -56,8 +63,8 @@ class GuardService : AccessibilityService(), VeilActions {
         override fun onReceive(context: Context, intent: Intent) {
             screenOn = intent.action != Intent.ACTION_SCREEN_OFF
             guard.onScreenPower(now(), screenOn)
-            if (screenOn) watch() else rest()
-            engine.save()
+            if (screenOn) settle() else rest()
+            save()
         }
     }
 
@@ -69,7 +76,22 @@ class GuardService : AccessibilityService(), VeilActions {
             addAction(Intent.ACTION_SCREEN_ON)
         })
         keyboards = getSystemService(InputMethodManager::class.java).inputMethodList.map { it.packageName }.toSet()
+        running = this
+        justTurnedOn = true
+        countUnguarded()
         rootInActiveWindow?.packageName?.let { foreground(it.toString()) }
+        save()
+    }
+
+    /** Ce qui s'est passé pendant que le blocage était éteint : Android l'a vu, pas nous. */
+    private fun countUnguarded() {
+        val now = now()
+        engine.store.offAt = 0
+        guard.addUnguarded(now, engine.unguardedSince(this, now))
+    }
+
+    private fun save() {
+        engine.store.aliveAt = now()
         engine.save()
     }
 
@@ -84,10 +106,13 @@ class GuardService : AccessibilityService(), VeilActions {
                 if (from == packageName && !isActivity) return
                 foreground(from)
                 if (isActivity) activity = event.className.toString()
-                if (target) refresh()
+                if (target) return refresh()
+                checkOffSwitch()
+                // La page finit de s'afficher après l'évènement, et une page fixe n'en envoie pas d'autre.
+                OFF_SWITCH_CHECKS.forEach { handler.postDelayed(::checkOffSwitch, it) }
             }
 
-            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> if (from == pkg) refreshSoon()
+            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> if (from == pkg) { if (app != null) refreshSoon() else checkOffSwitch() }
             AccessibilityEvent.TYPE_VIEW_SCROLLED -> if (from == pkg) onScrolled(event)
         }
     }
@@ -100,8 +125,27 @@ class GuardService : AccessibilityService(), VeilActions {
         surface = Surface.OTHER
         read = null
         guard.onForeground(now(), new)
-        if (app != null) watch() else rest()
-        engine.save()
+        if (!OffSwitch.mayBeOn(new)) justTurnedOn = false
+        settle()
+        save()
+    }
+
+    private fun settle() {
+        if (app != null) return watch()
+        rest()
+        if (locks()) listen(AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
+    }
+
+    private fun locks() = guard.settings.lock && !justTurnedOn && OffSwitch.mayBeOn(pkg)
+
+    /** Dans les réglages d'Android, sur la page qui éteint ou désinstalle NoScrool : on propose d'abord de rester. */
+    private fun checkOffSwitch() {
+        if (!screenOn || !locks()) return
+        val root = rootInActiveWindow ?: return
+        if (root.packageName?.toString() != pkg) return
+        if (OffSwitch.isHere(ScreenReader.texts(root), getString(R.string.app_name), getString(R.string.service_description))) {
+            veil.showOffSwitch(resources.displayMetrics.heightPixels.coerceAtLeast(Rect().also(root::getBoundsInScreen).bottom))
+        } else veil.hide()
     }
 
     /** Écoute détaillée seulement dans les applis surveillées : ailleurs, on ne reçoit presque rien. */
@@ -176,7 +220,7 @@ class GuardService : AccessibilityService(), VeilActions {
         render(guard.onTick(now(), elapsed.coerceAtMost(2 * TICK_MS)))
         if (SystemClock.elapsedRealtime() - lastSave > SAVE_EVERY_MS) {
             lastSave = SystemClock.elapsedRealtime()
-            engine.save()
+            save()
         }
     }
 
@@ -230,6 +274,10 @@ class GuardService : AccessibilityService(), VeilActions {
         open(Intent(this, PauseActivity::class.java).putExtra(PauseActivity.RETURN_TO, pkg))
     }
 
+    override fun turnOff() {
+        open(Intent(this, OffActivity::class.java))
+    }
+
     private fun open(intent: Intent): Boolean =
         runCatching { startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
 
@@ -256,7 +304,8 @@ class GuardService : AccessibilityService(), VeilActions {
         handler.removeCallbacksAndMessages(null)
         if (::veil.isInitialized) veil.hide()
         engine.busy = false
-        engine.save()
+        if (running === this) save()
+        running = null
         super.onDestroy()
     }
 
@@ -266,11 +315,16 @@ class GuardService : AccessibilityService(), VeilActions {
         private const val TICK_MS = 1_000L
         private const val READ_GAP_MS = 500L
         private const val SAVE_EVERY_MS = 10_000L
+        private val OFF_SWITCH_CHECKS = listOf(250L, 700L, 1_600L)
         private const val SYSTEM_UI = "com.android.systemui"
         private const val INSTAGRAM_INBOX = "https://www.instagram.com/direct/inbox/"
         private const val DETAILED = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED or
             AccessibilityEvent.TYPE_VIEW_SCROLLED
+
+        /** Le service réellement en marche. Il peut être coché dans les réglages et pourtant planté. */
+        var running: GuardService? = null
+            private set
 
         fun isEnabled(context: Context): Boolean {
             val enabled = android.provider.Settings.Secure.getString(

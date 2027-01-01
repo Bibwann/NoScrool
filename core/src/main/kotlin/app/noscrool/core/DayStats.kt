@@ -18,6 +18,8 @@ data class DayStats(
     val gatesDeclined: Int = 0,
     val blocks: Int = 0,
     val pauses: Int = 0,
+    /** Temps dans les applis pendant que le blocage était éteint, d'après Android. */
+    val unguardedMillis: Long = 0,
 ) {
     val scrolls: Int get() = perApp.values.sumOf { it.scrolls }
     val millis: Long get() = perApp.values.sumOf { it.millis }

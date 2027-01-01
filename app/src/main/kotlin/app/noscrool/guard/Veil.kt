@@ -39,6 +39,7 @@ interface VeilActions {
     fun goBack()
     fun leave()
     fun askPause()
+    fun turnOff()
 }
 
 data class VeilInfo(
@@ -64,13 +65,18 @@ class Veil(private val service: AccessibilityService, private val actions: VeilA
         .build()
 
     private var view: View? = null
-    private var shown: Decision? = null
+    private var shown: Any? = null
     private var bounds = 0 to 0
 
     val isVisible: Boolean get() = view != null
 
-    fun show(decision: Decision, info: VeilInfo, top: Int, height: Int) {
-        if (shown == decision && view != null) {
+    fun show(decision: Decision, info: VeilInfo, top: Int, height: Int) =
+        show(decision, top, height) { content(service, decision, info, actions, handler) }
+
+    fun showOffSwitch(height: Int) = show(OFF_SWITCH, 0, height) { offSwitch(service, actions) }
+
+    private fun show(what: Any, top: Int, height: Int, make: () -> View) {
+        if (shown == what && view != null) {
             if (bounds != top to height) {
                 bounds = top to height
                 windows.updateViewLayout(view, params(top, height))
@@ -78,13 +84,13 @@ class Veil(private val service: AccessibilityService, private val actions: VeilA
             return
         }
         hide()
-        val content = content(service, decision, info, actions, handler)
+        val content = make()
         view = content
-        shown = decision
+        shown = what
         bounds = top to height
         windows.addView(content, params(top, height))
         // Coupe le son de la vidéo qui continue dessous.
-        audio.requestAudioFocus(focus)
+        if (what is Decision) audio.requestAudioFocus(focus)
     }
 
     fun hide() {
@@ -114,6 +120,18 @@ class Veil(private val service: AccessibilityService, private val actions: VeilA
     }
 
     companion object {
+        private const val OFF_SWITCH = "off"
+
+        /** Par-dessus la page d'Android qui éteint ou désinstalle l'appli. */
+        fun offSwitch(c: Context, actions: VeilActions): View {
+            val words = c.column(24)
+            words.say("Tu veux éteindre NoScrool ?", "Tu as demandé que ce soit pénible. Une pause suffit souvent, et elle s'arrête toute seule.")
+            words.add(c.button("Laisser NoScrool allumé", true, wall = true) { actions.leave() }, top = 22)
+            words.add(c.button("Faire une pause", false, wall = true) { actions.askPause() }, top = 10)
+            words.add(c.link("L'éteindre quand même", wall = true) { actions.turnOff() }, top = 4, width = WRAP_CONTENT).center()
+            return c.poster(R.drawable.cat_back, words).apply { isClickable = true }
+        }
+
         /** Séparé de la fenêtre pour pouvoir le tester et le photographier. */
         fun content(service: Context, decision: Decision, info: VeilInfo, actions: VeilActions, handler: Handler): View {
             val night = decision is Decision.Blocked && decision.reason == BlockReason.NIGHT

@@ -18,6 +18,7 @@ import app.noscrool.R
 import app.noscrool.core.Settings
 import app.noscrool.core.TargetApp
 import app.noscrool.guard.Diagnostic
+import app.noscrool.guard.GuardService
 import app.noscrool.update.Updater
 
 fun MainActivity.settingsPage(engine: Engine): Sheet = Sheet(this).apply {
@@ -27,7 +28,12 @@ fun MainActivity.settingsPage(engine: Engine): Sheet = Sheet(this).apply {
         render()
     }
 
-    add(title("Limites", 40f))
+    val missing = rights().any { !it.isGiven }
+    if (missing) {
+        rightsList(this)
+        perforation()
+    }
+    add(title("Limites", 40f), top = if (missing) 22 else 0)
     add(
         text(
             if (engine.store.pending != null) "Une partie de tes changements est plus souple : elle s'appliquera demain à 4 h."
@@ -41,7 +47,7 @@ fun MainActivity.settingsPage(engine: Engine): Sheet = Sheet(this).apply {
             listOf("Strict" to Settings.STRICT, "Conseillé" to Settings.RECOMMENDED, "Doux" to Settings.SOFT)
                 .forEachIndexed { i, (name, preset) ->
                     val kept = preset.copy(
-                        apps = s.apps, limitFeed = s.limitFeed, limitExplore = s.limitExplore,
+                        apps = s.apps, limitFeed = s.limitFeed, limitExplore = s.limitExplore, lock = s.lock,
                         nightEnabled = s.nightEnabled, nightStart = s.nightStart, nightEnd = s.nightEnd,
                     )
                     val b = button(name, primary = s == kept) { change(kept) }
@@ -84,6 +90,34 @@ fun MainActivity.settingsPage(engine: Engine): Sheet = Sheet(this).apply {
     perforation()
     add(title("Ça bloque mal ?"), top = 22)
     add(diagnostic(), top = 6)
+
+    if (!missing) {
+        perforation()
+        rightsList(this)
+    }
+
+    perforation()
+    add(title("Éteindre NoScrool"), top = 22)
+    add(toggle("Rendre l'arrêt pénible", s.lock) { change(s.copy(lock = it)) }, top = 6)
+    add(
+        text(
+            if (s.lock) "Il faut vider tout un rouleau au doigt, puis recopier une phrase. Pareil si tu passes par les réglages d'Android. Chaque fois, le rouleau s'allonge."
+            else "Un simple bouton suffit, ici ou dans les réglages d'Android.",
+            17f,
+        ),
+        top = 2,
+    )
+    add(
+        button("Éteindre", false) {
+            if (engine.guard.settings.lock) startActivity(Intent(context, OffActivity::class.java))
+            else {
+                engine.store.offAt = System.currentTimeMillis()
+                GuardService.running?.disableSelf()
+                window.decorView.postDelayed({ render() }, 500)
+            }
+        }.apply { setEnabledLook(GuardService.isEnabled(context)) },
+        top = 14,
+    )
 }
 
 private fun Activity.stepper(label: String, shown: String, value: Int, range: IntRange, step: Int, set: (Int) -> Unit): View =

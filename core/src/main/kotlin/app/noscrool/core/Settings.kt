@@ -18,6 +18,8 @@ data class Settings(
     val apps: Set<TargetApp> = TargetApp.entries.toSet(),
     val limitFeed: Boolean = true,
     val limitExplore: Boolean = true,
+    /** Éteindre l'appli demande un effort, même en passant par les réglages d'Android. */
+    val lock: Boolean = true,
 ) {
     fun watches(app: TargetApp, surface: Surface): Boolean = app in apps && when (surface) {
         Surface.REELS -> true
@@ -71,6 +73,7 @@ data class Settings(
             apps = apps + wanted.apps,
             limitFeed = limitFeed || wanted.limitFeed,
             limitExplore = limitExplore || wanted.limitExplore,
+            lock = lock || wanted.lock,
         )
     }
 
@@ -93,6 +96,9 @@ object Day {
 
     fun of(now: Long, zone: ZoneId): LocalDate =
         Instant.ofEpochMilli(now).atZone(zone).minusHours(START_HOUR).toLocalDate()
+
+    fun start(now: Long, zone: ZoneId): Long =
+        of(now, zone).atTime(START_HOUR.toInt(), 0).atZone(zone).toInstant().toEpochMilli()
 
     fun nextStart(now: Long, zone: ZoneId): Long =
         of(now, zone).plusDays(1).atTime(START_HOUR.toInt(), 0).atZone(zone).toInstant().toEpochMilli()

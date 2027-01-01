@@ -1,5 +1,6 @@
 package app.noscrool.ui
 
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
@@ -21,7 +22,7 @@ data class DayBar(val day: LocalDate, val minutes: Int, val scrolls: Int)
  * Minutes de scroll sur 7 jours : chaque jour est une bande de papier qui pend, plus longue si tu as plus scrollé.
  * Toucher une bande donne le détail.
  */
-class WeekBars(context: Context) : View(context) {
+class WeekBars(context: Context) : View(context), Lively {
     var bars: List<DayBar> = emptyList()
         set(value) {
             field = value
@@ -31,11 +32,28 @@ class WeekBars(context: Context) : View(context) {
         }
     var onSelect: (DayBar) -> Unit = {}
     private var selected = -1
+    private var grown = 1f
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 14f, resources.displayMetrics)
         typeface = Voice.BODY.typeface(context)
+    }
+
+    /** Les bandes se déroulent l'une après l'autre. */
+    override fun play() {
+        if (!moves()) return
+        ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 900
+            startDelay = 200
+            addUpdateListener { grown = it.animatedValue as Float; invalidate() }
+            start()
+        }
+    }
+
+    private fun grown(i: Int): Float {
+        val t = (grown * (bars.size + 3) - i) / 4
+        return 1 - (1 - t.coerceIn(0f, 1f)).let { it * it }
     }
 
     override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), context.dp(190))
@@ -52,7 +70,7 @@ class WeekBars(context: Context) : View(context) {
 
         bars.forEachIndexed { i, d ->
             val x = left + slot * i + slot / 2
-            val end = rod + (bottom - rod) * d.minutes / scale
+            val end = rod + (bottom - rod) * d.minutes / scale * grown(i)
             paint.color = context.getColor(R.color.wall)
             canvas.drawRect(x - half, rod, x + half, min(end, limit), paint)
             // Ce qui dépasse le repère est plus foncé.

@@ -176,6 +176,11 @@ class Guard(
         pause = null
     }
 
+    /** Le blocage vient de se rallumer : ce qui a été regardé pendant qu'il était éteint. */
+    fun addUnguarded(now: Long, millis: Long) {
+        today = roll(now).run { copy(unguardedMillis = unguardedMillis + millis) }
+    }
+
     /** Statistiques du jour, remises à zéro si la journée a changé. */
     fun roll(now: Long): DayStats {
         val day = Day.of(now, zone)

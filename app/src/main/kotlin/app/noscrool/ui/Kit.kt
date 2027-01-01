@@ -1,5 +1,9 @@
 package app.noscrool.ui
 
+import android.animation.ObjectAnimator
+import android.animation.PropertyValuesHolder
+import android.animation.StateListAnimator
+import android.animation.ValueAnimator
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -77,6 +81,7 @@ fun Context.button(label: CharSequence, primary: Boolean, wall: Boolean = false,
         val back = if (primary) shape(getColor(if (wall) R.color.paper else R.color.ink)) else shape(Color.TRANSPARENT, getColor(line))
         background = RippleDrawable(ColorStateList.valueOf(getColor(front) and 0x00FFFFFF or 0x33000000), back, shape(Color.WHITE))
         setOnClickListener(onClick)
+        pressable()
         accessibilityDelegate = ButtonRole
     }
 }
@@ -90,6 +95,20 @@ fun Context.link(label: CharSequence, wall: Boolean = false, onClick: (View) -> 
         setOnClickListener(onClick)
         accessibilityDelegate = ButtonRole
     }
+
+/** Faux si « Supprimer les animations » est activé dans le téléphone. */
+fun moves(): Boolean = ValueAnimator.areAnimatorsEnabled()
+
+/** S'enfonce un peu sous le doigt. */
+private fun View.pressable() {
+    stateListAnimator = StateListAnimator().apply {
+        fun scale(to: Float) = ObjectAnimator.ofPropertyValuesHolder(
+            this@pressable, PropertyValuesHolder.ofFloat(View.SCALE_X, to), PropertyValuesHolder.ofFloat(View.SCALE_Y, to),
+        ).setDuration(90)
+        addState(intArrayOf(android.R.attr.state_pressed), scale(0.96f))
+        addState(intArrayOf(), scale(1f))
+    }
+}
 
 private object ButtonRole : View.AccessibilityDelegate() {
     override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {

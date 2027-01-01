@@ -1,94 +1,253 @@
 <?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="360dp"
-    android:height="342dp"
-    android:viewportWidth="360"
-    android:viewportHeight="342">
-    <path
-        android:pathData="M150,82L360,82"
-        android:strokeWidth="12"
-        android:strokeColor="@color/metal"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
-    <path
-        android:fillColor="@color/paper"
-        android:pathData="M168,80L330,80C332,140 329,200 333,262C330,292 334,318 331,342L165,342C162,300 167,250 164,200C167,160 165,120 168,80z" />
-    <path
-        android:fillColor="@color/paper"
-        android:pathData="M166,28C220,24 280,25 331,27C337,62 337,104 331,137C276,141 218,141 166,137z" />
-    <path
-        android:fillColor="@color/paper_shadow"
-        android:pathData="M163,112C220,117 282,117 335,111C334,121 333,130 331,137C276,141 218,141 166,137z" />
-    <path
-        android:fillColor="@color/paper_light"
-        android:pathData="M139,82a27,55 0,1 1,54 0a27,55 0,1 1,-54 0z" />
-    <path
-        android:fillColor="@color/kraft"
-        android:pathData="M153,82a13,25 0,1 1,26 0a13,25 0,1 1,-26 0z" />
-    <path
-        android:fillColor="@color/kraft_hole"
-        android:pathData="M159,82a8,18 0,1 1,16 0a8,18 0,1 1,-16 0z" />
-    <path
-        android:pathData="M174,196.0h7M188,196.0h7M202,196.0h7M216,196.0h7M230,196.0h7M244,196.0h7M258,196.0h7M272,196.0h7M286,196.0h7M300,196.0h7M314,196.0h7"
-        android:strokeWidth="3"
-        android:strokeColor="@color/paper_shadow"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
-    <path
-        android:pathData="M174,276.0h7M188,276.0h7M202,276.0h7M216,276.0h7M230,276.0h7M244,276.0h7M258,276.0h7M272,276.0h7M286,276.0h7M300,276.0h7M314,276.0h7"
-        android:strokeWidth="3"
-        android:strokeColor="@color/paper_shadow"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
-    <path
-        android:pathData="M60,334C26,330 14,296 28,268"
-        android:strokeWidth="24"
-        android:strokeColor="@color/cat"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
-    <path
-        android:fillColor="@color/cat"
-        android:pathData="M62,342C40,300 44,240 68,206L142,206C168,240 176,300 160,342z" />
-    <path
-        android:pathData="M128,236C150,232 172,226 196,212"
-        android:strokeWidth="31"
-        android:strokeColor="@color/cat"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
-    <path
-        android:fillColor="@color/cat"
-        android:pathData="M51,178C47,152 49,126 56,108C65,112 76,122 83,130C95,126 113,126 124,131C133,122 143,113 153,110C159,130 160,154 156,179C151,204 128,215 103,215C76,215 56,203 51,178z" />
-    <path
-        android:fillColor="@color/paper_shadow"
-        android:pathData="M60,123C66,127 72,132 75,136C69,139 63,143 60,147C58,139 58,130 60,123z" />
-    <path
-        android:fillColor="@color/paper_shadow"
-        android:pathData="M148,124C142,128 136,133 133,137C139,140 144,144 148,148C150,140 150,131 148,124z" />
-    <path
-        android:fillColor="@color/eye"
-        android:pathData="M65,166a15,16 0,1 1,30 0a15,16 0,1 1,-30 0z" />
-    <path
-        android:fillColor="@color/eye"
-        android:pathData="M111,165a15,16 0,1 1,30 0a15,16 0,1 1,-30 0z" />
-    <path
-        android:fillColor="@color/pupil"
-        android:pathData="M74,167a6,11 0,1 1,12 0a6,11 0,1 1,-12 0z" />
-    <path
-        android:fillColor="@color/pupil"
-        android:pathData="M120,166a6,11 0,1 1,12 0a6,11 0,1 1,-12 0z" />
-    <path
-        android:fillColor="@color/paper"
-        android:pathData="M96,183C100,181 107,181 111,183C109,188 106,191 103,192C100,191 97,188 96,183z" />
-    <path
-        android:pathData="M73,187L37,181M73,193L40,198M133,187L169,180M133,193L167,197"
-        android:strokeWidth="2.5"
-        android:strokeColor="@color/eye"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
-    <path
-        android:pathData="M194,203C199,204 203,207 205,211M189,212C194,213 198,216 200,220"
-        android:strokeWidth="2.5"
-        android:strokeColor="@color/eye"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
-</vector>
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector
+            android:width="360dp"
+            android:height="342dp"
+            android:viewportWidth="360"
+            android:viewportHeight="342">
+            <path
+                android:pathData="M150,82L360,82"
+                android:strokeWidth="12"
+                android:strokeColor="@color/metal"
+                android:strokeLineCap="round"
+                android:strokeLineJoin="round" />
+            <path
+                android:fillColor="@color/paper"
+                android:pathData="M168,80L330,80C332,140 329,200 333,262C330,292 334,318 331,342L165,342C162,300 167,250 164,200C167,160 165,120 168,80z" />
+            <group
+                android:name="perfs"
+                android:pivotX="0"
+                android:pivotY="0">
+                <path
+                    android:pathData="M174,116.0h7M188,116.0h7M202,116.0h7M216,116.0h7M230,116.0h7M244,116.0h7M258,116.0h7M272,116.0h7M286,116.0h7M300,116.0h7M314,116.0h7"
+                    android:strokeWidth="3"
+                    android:strokeColor="@color/paper_shadow"
+                    android:strokeLineCap="round"
+                    android:strokeLineJoin="round" />
+                <path
+                    android:pathData="M174,196.0h7M188,196.0h7M202,196.0h7M216,196.0h7M230,196.0h7M244,196.0h7M258,196.0h7M272,196.0h7M286,196.0h7M300,196.0h7M314,196.0h7"
+                    android:strokeWidth="3"
+                    android:strokeColor="@color/paper_shadow"
+                    android:strokeLineCap="round"
+                    android:strokeLineJoin="round" />
+                <path
+                    android:pathData="M174,276.0h7M188,276.0h7M202,276.0h7M216,276.0h7M230,276.0h7M244,276.0h7M258,276.0h7M272,276.0h7M286,276.0h7M300,276.0h7M314,276.0h7"
+                    android:strokeWidth="3"
+                    android:strokeColor="@color/paper_shadow"
+                    android:strokeLineCap="round"
+                    android:strokeLineJoin="round" />
+            </group>
+            <path
+                android:fillColor="@color/paper"
+                android:pathData="M166,28C220,24 280,25 331,27C337,62 337,104 331,137C276,141 218,141 166,137z" />
+            <path
+                android:fillColor="@color/paper_shadow"
+                android:pathData="M163,112C220,117 282,117 335,111C334,121 333,130 331,137C276,141 218,141 166,137z" />
+            <path
+                android:fillColor="@color/paper_light"
+                android:pathData="M139,82a27,55 0,1 1,54 0a27,55 0,1 1,-54 0z" />
+            <path
+                android:fillColor="@color/kraft"
+                android:pathData="M153,82a13,25 0,1 1,26 0a13,25 0,1 1,-26 0z" />
+            <path
+                android:fillColor="@color/kraft_hole"
+                android:pathData="M159,82a8,18 0,1 1,16 0a8,18 0,1 1,-16 0z" />
+            <group
+                android:name="tail"
+                android:pivotX="60"
+                android:pivotY="334">
+                <path
+                    android:pathData="M60,334C26,330 14,296 28,268"
+                    android:strokeWidth="24"
+                    android:strokeColor="@color/cat"
+                    android:strokeLineCap="round"
+                    android:strokeLineJoin="round" />
+            </group>
+            <path
+                android:fillColor="@color/cat"
+                android:pathData="M62,342C40,300 44,240 68,206L142,206C168,240 176,300 160,342z" />
+            <group
+                android:name="arm"
+                android:pivotX="128"
+                android:pivotY="236">
+                <path
+                    android:pathData="M128,236C150,232 172,226 196,212"
+                    android:strokeWidth="31"
+                    android:strokeColor="@color/cat"
+                    android:strokeLineCap="round"
+                    android:strokeLineJoin="round" />
+                <path
+                    android:pathData="M194,203C199,204 203,207 205,211M189,212C194,213 198,216 200,220"
+                    android:strokeWidth="2.5"
+                    android:strokeColor="@color/eye"
+                    android:strokeLineCap="round"
+                    android:strokeLineJoin="round" />
+            </group>
+            <path
+                android:fillColor="@color/cat"
+                android:pathData="M51,178C47,152 49,126 56,108C65,112 76,122 83,130C95,126 113,126 124,131C133,122 143,113 153,110C159,130 160,154 156,179C151,204 128,215 103,215C76,215 56,203 51,178z" />
+            <path
+                android:fillColor="@color/paper_shadow"
+                android:pathData="M60,123C66,127 72,132 75,136C69,139 63,143 60,147C58,139 58,130 60,123z" />
+            <path
+                android:fillColor="@color/paper_shadow"
+                android:pathData="M148,124C142,128 136,133 133,137C139,140 144,144 148,148C150,140 150,131 148,124z" />
+            <path
+                android:fillColor="@color/paper"
+                android:pathData="M96,183C100,181 107,181 111,183C109,188 106,191 103,192C100,191 97,188 96,183z" />
+            <path
+                android:pathData="M73,187L37,181M73,193L40,198M133,187L169,180M133,193L167,197"
+                android:strokeWidth="2.5"
+                android:strokeColor="@color/eye"
+                android:strokeLineCap="round"
+                android:strokeLineJoin="round" />
+            <group
+                android:name="eyes"
+                android:pivotX="103"
+                android:pivotY="166">
+                <path
+                    android:fillColor="@color/eye"
+                    android:pathData="M65,166a15,16 0,1 1,30 0a15,16 0,1 1,-30 0z" />
+                <path
+                    android:fillColor="@color/eye"
+                    android:pathData="M111,165a15,16 0,1 1,30 0a15,16 0,1 1,-30 0z" />
+                <path
+                    android:fillColor="@color/pupil"
+                    android:pathData="M74,167a6,11 0,1 1,12 0a6,11 0,1 1,-12 0z" />
+                <path
+                    android:fillColor="@color/pupil"
+                    android:pathData="M120,166a6,11 0,1 1,12 0a6,11 0,1 1,-12 0z" />
+            </group>
+        </vector>
+    </aapt:attr>
+    <target android:name="perfs">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator
+                    android:duration="1900"
+                    android:repeatCount="infinite">
+                    <propertyValuesHolder android:propertyName="translateY" android:valueType="floatType">
+                        <keyframe
+                            android:fraction="0"
+                            android:value="0"
+                            android:interpolator="@android:interpolator/fast_out_slow_in" />
+                        <keyframe
+                            android:fraction="0.08"
+                            android:value="0"
+                            android:interpolator="@android:interpolator/fast_out_slow_in" />
+                        <keyframe
+                            android:fraction="0.34"
+                            android:value="80"
+                            android:interpolator="@android:interpolator/fast_out_slow_in" />
+                        <keyframe
+                            android:fraction="1"
+                            android:value="80"
+                            android:interpolator="@android:interpolator/fast_out_slow_in" />
+                    </propertyValuesHolder>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="tail">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator
+                    android:duration="2600"
+                    android:repeatCount="infinite">
+                    <propertyValuesHolder android:propertyName="rotation" android:valueType="floatType">
+                        <keyframe
+                            android:fraction="0"
+                            android:value="0"
+                            android:interpolator="@android:interpolator/fast_out_slow_in" />
+                        <keyframe
+                            android:fraction="0.25"
+                            android:value="5"
+                            android:interpolator="@android:interpolator/fast_out_slow_in" />
+                        <keyframe
+                            android:fraction="0.5"
+                            android:value="0"
+                            android:interpolator="@android:interpolator/fast_out_slow_in" />
+                        <keyframe
+                            android:fraction="0.75"
+                            android:value="-5"
+                            android:interpolator="@android:interpolator/fast_out_slow_in" />
+                        <keyframe
+                            android:fraction="1"
+                            android:value="0"
+                            android:interpolator="@android:interpolator/fast_out_slow_in" />
+                    </propertyValuesHolder>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="arm">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator
+                    android:duration="1900"
+                    android:repeatCount="infinite">
+                    <propertyValuesHolder android:propertyName="rotation" android:valueType="floatType">
+                        <keyframe
+                            android:fraction="0"
+                            android:value="-10"
+                            android:interpolator="@android:interpolator/fast_out_slow_in" />
+                        <keyframe
+                            android:fraction="0.08"
+                            android:value="-10"
+                            android:interpolator="@android:interpolator/fast_out_slow_in" />
+                        <keyframe
+                            android:fraction="0.34"
+                            android:value="16"
+                            android:interpolator="@android:interpolator/fast_out_slow_in" />
+                        <keyframe
+                            android:fraction="0.5"
+                            android:value="16"
+                            android:interpolator="@android:interpolator/fast_out_slow_in" />
+                        <keyframe
+                            android:fraction="0.72"
+                            android:value="-10"
+                            android:interpolator="@android:interpolator/fast_out_slow_in" />
+                        <keyframe
+                            android:fraction="1"
+                            android:value="-10"
+                            android:interpolator="@android:interpolator/fast_out_slow_in" />
+                    </propertyValuesHolder>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="eyes">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator
+                    android:duration="4200"
+                    android:repeatCount="infinite">
+                    <propertyValuesHolder android:propertyName="scaleY" android:valueType="floatType">
+                        <keyframe
+                            android:fraction="0"
+                            android:value="1"
+                            android:interpolator="@android:interpolator/fast_out_slow_in" />
+                        <keyframe
+                            android:fraction="0.93"
+                            android:value="1"
+                            android:interpolator="@android:interpolator/fast_out_slow_in" />
+                        <keyframe
+                            android:fraction="0.955"
+                            android:value="0.06"
+                            android:interpolator="@android:interpolator/fast_out_slow_in" />
+                        <keyframe
+                            android:fraction="0.98"
+                            android:value="1"
+                            android:interpolator="@android:interpolator/fast_out_slow_in" />
+                        <keyframe
+                            android:fraction="1"
+                            android:value="1"
+                            android:interpolator="@android:interpolator/fast_out_slow_in" />
+                    </propertyValuesHolder>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+</animated-vector>

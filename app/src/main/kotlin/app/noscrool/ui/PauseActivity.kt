@@ -84,7 +84,7 @@ class PauseActivity : Activity() {
     }
 
     private fun waitThenStart(minutes: Int, seconds: Int) {
-        val count = counter("$seconds").apply { setTextColor(getColor(R.color.on_wall)) }
+        val count = Counter(this, seconds).apply { setTextColor(getColor(R.color.on_wall)) }
         step(
             R.drawable.cat_sleep, "Respire un coup",
             count to 12,

@@ -1,7 +1,9 @@
 package app.noscrool.ui
 
 import android.content.Context
+import android.graphics.drawable.Animatable
 import android.view.View
+import android.view.animation.DecelerateInterpolator
 import android.widget.ImageView
 import android.widget.ScrollView
 import app.noscrool.R
@@ -29,10 +31,26 @@ fun Context.poster(drawable: Int, words: View): ScrollView {
     }
 }
 
-/** L'image prend la place que le texte laisse, sans jamais pousser les boutons hors de l'écran. */
+/**
+ * L'image prend la place que le texte laisse, sans jamais pousser les boutons hors de l'écran.
+ * Elle sort de derrière le sol, puis bouge toute seule.
+ */
 private class Picture(context: Context) : ImageView(context) {
     override fun onMeasure(w: Int, h: Int) {
         if (MeasureSpec.getMode(h) == MeasureSpec.UNSPECIFIED) setMeasuredDimension(MeasureSpec.getSize(w), minimumHeight)
         else super.onMeasure(w, h)
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        if (!moves()) return
+        translationY = context.dp(90).toFloat()
+        animate().translationY(0f).setDuration(380).setInterpolator(DecelerateInterpolator(2f)).start()
+        (drawable as? Animatable)?.start()
+    }
+
+    override fun onDetachedFromWindow() {
+        (drawable as? Animatable)?.stop()
+        super.onDetachedFromWindow()
     }
 }

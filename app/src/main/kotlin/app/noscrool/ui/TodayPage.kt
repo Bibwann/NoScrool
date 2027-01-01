@@ -8,6 +8,7 @@ import android.view.Gravity
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import app.noscrool.Engine
 import app.noscrool.R
+import app.noscrool.Usage
 import app.noscrool.core.AppUse
 import app.noscrool.core.DayStats
 import app.noscrool.guard.GuardService
@@ -28,15 +29,23 @@ fun Activity.todayPage(engine: Engine): Sheet = Sheet(this).apply {
     val today = engine.today(now)
     val day = engine.day(now)
 
-    if (!GuardService.isEnabled(context)) {
-        setup(this)
-        perforation()
-    }
-    remaining(engine, today, if (GuardService.isEnabled(context)) 8 else 24)
+    val on = GuardService.isEnabled(context)
+    if (!on) setup(this)
+    else if (GuardService.running == null) crashed(this)
+    if (!on || GuardService.running == null) perforation()
+    remaining(engine, today, if (on && GuardService.running != null) 8 else 24)
     perforation()
 
     pauseBlock(engine, now)
     perforation()
+
+    val missing = rights().filterNot { it.isGiven }
+    if (on && missing.isNotEmpty()) {
+        add(title(plural(missing.size, "droit manquant", "droits manquants")), top = 22)
+        add(text("${missing.joinToString(", ") { it.name.lowercase() }.replaceFirstChar { it.uppercase() }}. Sans ça, le blocage peut s'éteindre ou mal compter.", 17f), top = 6)
+        add(button("Vérifier les droits", false) { (context as? MainActivity)?.openSettings() }, top = 14)
+        perforation()
+    }
 
     add(title("Aujourd'hui"), top = 22)
     engine.guard.settings.apps.sortedBy { it.ordinal }.forEachIndexed { i, app ->
@@ -45,6 +54,11 @@ fun Activity.todayPage(engine: Engine): Sheet = Sheet(this).apply {
     }
     add(line("Vidéos envoyées par tes potes", "${today.friendVideos}"), top = 8)
     add(line("Fois où tu as renoncé", "${today.gatesDeclined}"), top = 8)
+    if (Usage.isAllowed(context)) {
+        add(line("Temps total, messages compris", "${minutes(engine.totalToday(context, now))} min"), top = 8)
+        val unguarded = today.unguardedMillis + if (GuardService.running == null) engine.unguardedSince(context, now) else 0
+        if (minutes(unguarded) > 0) add(line("Pendant que c'était éteint", "${minutes(unguarded)} min", Voice.STRONG), top = 8)
+    }
     perforation()
 
     add(title("Ta semaine"), top = 22)
@@ -64,6 +78,13 @@ fun Activity.todayPage(engine: Engine): Sheet = Sheet(this).apply {
     add(caption, top = 10)
 }
 
+/** Coché dans les réglages mais pas en marche. Juste après un démarrage, Android met quelques secondes. */
+private fun Activity.crashed(sheet: Sheet) = with(sheet) {
+    add(title("Le blocage ne répond pas", 30f))
+    add(text("Il redémarre tout seul après une mise à jour. Si ce message reste, décoche puis recoche NoScrool dans Accessibilité.", 17f), top = 8)
+    add(button("Ouvrir Accessibilité", true) { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }, top = 16)
+}
+
 private fun Activity.setup(sheet: Sheet) = with(sheet) {
     add(title("Le blocage est éteint", 30f))
     add(text("Dans Accessibilité, ouvre NoScrool (parfois rangé dans « Applis installées ») et active-le.", 17f), top = 8)
@@ -76,6 +97,9 @@ private fun Activity.setup(sheet: Sheet) = with(sheet) {
         ),
         top = 16,
     )
+    if (Engine.get(context).guard.settings.lock) {
+        add(text("Une fois allumé, l'éteindre demandera un effort. C'est fait exprès, et ça se règle dans Réglages.", 16f, R.color.muted), top = 10)
+    }
     add(
         link("Infos de l'appli") {
             startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
@@ -88,7 +112,7 @@ private fun Sheet.remaining(engine: Engine, today: DayStats, top: Int) {
     val s = engine.guard.settings
     val left = (s.scrollsPerDay - today.quotaScrolls).coerceAtLeast(0)
     val minutesLeft = (s.minutesPerDay - (today.quotaMillis / 60_000).toInt()).coerceAtLeast(0)
-    add(context.counter("$left"), top = top)
+    add(Counter(context, left), top = top)
     add(context.title(if (left < 2) "scroll restant" else "scrolls restants", 30f), top = 2)
     add(context.text("sur ${s.scrollsPerDay} aujourd'hui, et $minutesLeft min sur ${s.minutesPerDay}", 17f), top = 6)
 }

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Uniquement pour les mises à jour depuis GitHub. -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -8,6 +9,12 @@
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- Pour que le téléphone n'éteigne pas le blocage, et pour vérifier le temps réel. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 
     <queries>
         <package android:name="com.instagram.android" />
@@ -44,6 +51,15 @@
             android:taskAffinity="app.noscrool.pause"
             android:theme="@style/PauseTheme" />
 
+        <activity
+            android:name=".ui.OffActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity="app.noscrool.off"
+            android:theme="@style/PauseTheme"
+            android:windowSoftInputMode="adjustResize" />
+
         <service
             android:name=".guard.GuardService"
             android:exported="true"
@@ -56,6 +72,11 @@
                 android:name="android.accessibilityservice"
                 android:resource="@xml/guard_service" />
         </service>
+
+        <service
+            android:name=".guard.WatchJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <service
             android:name=".update.UpdateJob"

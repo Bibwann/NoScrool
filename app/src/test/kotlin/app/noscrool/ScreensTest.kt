@@ -9,6 +9,7 @@ import android.provider.Settings
 import android.view.View
 import android.view.View.MeasureSpec
 import android.view.ViewGroup
+import android.widget.EditText
 import android.widget.TextView
 import app.noscrool.core.AppUse
 import app.noscrool.core.BlockReason
@@ -22,6 +23,7 @@ import app.noscrool.guard.VeilInfo
 import app.noscrool.ui.children
 import app.noscrool.ui.healthPage
 import app.noscrool.ui.MainActivity
+import app.noscrool.ui.OffActivity
 import app.noscrool.ui.RollHeader
 import app.noscrool.ui.settingsPage
 import app.noscrool.ui.todayPage
@@ -54,6 +56,7 @@ class ScreensTest {
         override fun goBack() { calls += "back" }
         override fun leave() { calls += "leave" }
         override fun askPause() { calls += "pause" }
+        override fun turnOff() { calls += "off" }
     }
 
     private fun engine(): Engine {
@@ -145,5 +148,32 @@ class ScreensTest {
         veil("nuit", Decision.Blocked(BlockReason.NIGHT, until, false))
         veil("bloque-pote", Decision.Blocked(BlockReason.SCROLLS, until, true)).find("Retour à la conversation").performClick()
         assertEquals(listOf("messages", "back"), calls)
+    }
+
+    @Test
+    fun `le verrou laisse toujours une sortie`() {
+        val v = shot("verrou", Veil.offSwitch(activity, actions), 2400)
+        v.find("Laisser").performClick()
+        v.find("L’éteindre").performClick()
+        assertEquals(listOf("leave", "off"), calls)
+    }
+
+    @Test
+    fun `eteindre demande l'attente ou le rouleau, puis la phrase exacte`() {
+        val off = Robolectric.buildActivity(OffActivity::class.java).setup().get()
+        fun screen() = off.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
+        shot("eteindre-1", screen(), 2400)
+        screen().find("Je ne peux pas").performClick()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(181))
+        shot("eteindre-2", screen(), 2400)
+        val button = screen().find("Éteindre")
+        val field = texts(screen()).first { it is EditText }
+        field.text = "je coupe noscrool"
+        assertFalse(button.isEnabled)
+        field.text = OffActivity.SENTENCE
+        assertTrue(button.isEnabled)
+        button.performClick()
+        assertTrue(Engine.get(off).store.offAt > 0)
+        shot("eteindre-3", screen(), 2400)
     }
 }

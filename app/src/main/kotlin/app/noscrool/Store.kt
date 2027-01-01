@@ -37,6 +37,26 @@ class Store(context: Context) {
             value?.let { JSONObject().put("until", it.until).put("entered", it.entered).put("leftAt", it.leftAt) },
         )
 
+    /** Dernier signe de vie du blocage. 0 = jamais allumé. */
+    var aliveAt: Long
+        get() = prefs.getLong("aliveAt", 0)
+        set(value) = prefs.edit().putLong("aliveAt", value).apply()
+
+    /** Moment où tu as éteint l'appli toi-même. 0 = pas éteinte exprès. */
+    var offAt: Long
+        get() = prefs.getLong("offAt", 0)
+        set(value) = prefs.edit().putLong("offAt", value).apply()
+
+    /** Nombre d'extinctions : chaque fois, le rouleau à dérouler est plus long. */
+    var offCount: Int
+        get() = prefs.getInt("offCount", 0)
+        set(value) = prefs.edit().putInt("offCount", value).apply()
+
+    /** Dernier rappel envoyé quand le blocage est éteint. */
+    var remindedAt: Long
+        get() = prefs.getLong("remindedAt", 0)
+        set(value) = prefs.edit().putLong("remindedAt", value).apply()
+
     fun day(day: LocalDate): DayStats? = read(dayKey(day))?.let { statsOf(day, it) }
 
     fun save(stats: DayStats) {
@@ -75,6 +95,7 @@ class Store(context: Context) {
             .put("apps", JSONArray(apps.map { it.name }))
             .put("limitFeed", limitFeed)
             .put("limitExplore", limitExplore)
+            .put("lock", lock)
 
         fun settingsOf(j: JSONObject): Settings {
             val d = Settings()
@@ -93,6 +114,7 @@ class Store(context: Context) {
                 } ?: d.apps,
                 limitFeed = j.optBoolean("limitFeed", d.limitFeed),
                 limitExplore = j.optBoolean("limitExplore", d.limitExplore),
+                lock = j.optBoolean("lock", d.lock),
             )
         }
 
@@ -108,6 +130,7 @@ class Store(context: Context) {
             .put("gatesDeclined", gatesDeclined)
             .put("blocks", blocks)
             .put("pauses", pauses)
+            .put("unguardedMillis", unguardedMillis)
 
         fun statsOf(day: LocalDate, j: JSONObject): DayStats = DayStats(
             day = day,
@@ -124,6 +147,7 @@ class Store(context: Context) {
             gatesDeclined = j.optInt("gatesDeclined"),
             blocks = j.optInt("blocks"),
             pauses = j.optInt("pauses"),
+            unguardedMillis = j.optLong("unguardedMillis"),
         )
     }
 }

@@ -30,6 +30,22 @@ object ScreenReader {
     )
     private val MESSAGES = setOf("direct_tab", "action_bar_inbox_button")
 
+    /** Textes affichés. Sert uniquement dans les réglages d'Android, pour le verrou. */
+    fun texts(root: AccessibilityNodeInfo): List<String> {
+        val found = ArrayList<String>()
+        val queue = ArrayDeque(listOf(root))
+        var seen = 0
+        while (queue.isNotEmpty() && seen++ < MAX_NODES) {
+            val node = queue.removeFirst()
+            if (node.isVisibleToUser) {
+                node.text?.let { found += it.toString() }
+                node.contentDescription?.let { found += it.toString() }
+            }
+            for (i in 0 until node.childCount) node.getChild(i)?.let(queue::add)
+        }
+        return found
+    }
+
     fun read(root: AccessibilityNodeInfo, app: TargetApp, activity: String?): ScreenRead {
         val screen = Rect().also(root::getBoundsInScreen)
         val ids = HashSet<String>()

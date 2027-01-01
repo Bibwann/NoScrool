@@ -1,9 +1,10 @@
 package app.noscrool.ui
 
-import android.Manifest
 import android.app.Activity
-import android.os.Build
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Bundle
+import android.provider.Settings
 import android.view.Gravity
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
@@ -12,6 +13,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import app.noscrool.Engine
 import app.noscrool.R
+import app.noscrool.guard.GuardService
 
 class MainActivity : Activity() {
     private enum class Page(val label: String) { TODAY("Aujourd'hui"), HEALTH("Santé"), SETTINGS("Réglages") }
@@ -32,6 +34,7 @@ class MainActivity : Activity() {
         scroll = ScrollView(this).apply {
             isVerticalScrollBarEnabled = false
             addView(column().apply { add(roll); add(paper) })
+            setOnScrollChangeListener { _, _, y, _, _ -> roll.look(y / dp(110).toFloat()) }
         }
         tabs = row().apply { setBackgroundColor(getColor(R.color.bar)) }
         setContentView(
@@ -42,15 +45,20 @@ class MainActivity : Activity() {
         )
         render()
         if (state == null) unroll()
-        if (Build.VERSION.SDK_INT >= 33 && state == null) {
-            // Sert seulement à prévenir quand une mise à jour attend une confirmation.
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 0)
+    }
+
+    /** Refusé pour de bon : Android n'affiche plus la question, il faut passer par les réglages. */
+    override fun onRequestPermissionsResult(code: Int, names: Array<String>, results: IntArray) {
+        if (results.firstOrNull() == PackageManager.PERMISSION_DENIED && !shouldShowRequestPermissionRationale(names[0])) {
+            startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
         }
     }
 
     override fun onResume() {
         super.onResume()
         render()
+        // Le service met un instant à démarrer : on revérifie.
+        if (GuardService.isEnabled(this) && GuardService.running == null) scroll.postDelayed({ render() }, 3_000)
     }
 
     override fun onSaveInstanceState(out: Bundle) {
@@ -92,6 +100,13 @@ class MainActivity : Activity() {
             }
             tabs.add(tab, width = 0, height = MATCH_PARENT, weight = 1f)
         }
+    }
+
+    fun openSettings() {
+        page = Page.SETTINGS
+        scroll.scrollTo(0, 0)
+        render()
+        unroll()
     }
 
     private fun unroll() = (paper.getChildAt(0) as Sheet).unroll()

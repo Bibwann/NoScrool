@@ -1,6 +1,7 @@
 package app.noscrool.ui
 
 import android.animation.ValueAnimator
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -15,7 +16,6 @@ import android.widget.TextView
 import app.noscrool.R
 import app.noscrool.core.Level
 import kotlin.math.ceil
-import kotlin.math.sqrt
 
 /** Une longueur de papier qui pend du rouleau, déchirée à la main en bas. */
 class Sheet(context: Context) : LinearLayout(context) {
@@ -55,6 +55,7 @@ class Sheet(context: Context) : LinearLayout(context) {
             addUpdateListener { translationY = it.animatedValue as Float }
             start()
         }
+        (0 until childCount).forEach { (getChildAt(it) as? Lively)?.play() }
     }
 }
 
@@ -95,18 +96,43 @@ fun Sheet.perforation() {
 
 /** Le mur, le rouleau qui maigrit, et le chat caché derrière : moins il reste de papier, plus on le voit. */
 class RollHeader(context: Context) : View(context) {
+    /** Part du quota utilisée. Le rouleau maigrit sous tes yeux quand elle change. */
     var used = 0f
         set(value) {
-            field = value.coerceIn(0f, 1f)
-            invalidate()
+            val to = value.coerceIn(0f, 1f)
+            if (to == field) return
+            field = to
+            if (!isAttachedToWindow || !moves()) return show(to)
+            slim?.cancel()
+            slim = ValueAnimator.ofFloat(shown, to).apply {
+                duration = 900
+                startDelay = 250
+                interpolator = DecelerateInterpolator(1.5f)
+                addUpdateListener { show(it.animatedValue as Float) }
+                start()
+            }
         }
 
+    private var shown = 0f
+    private var slim: ValueAnimator? = null
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val cat = context.getDrawable(R.drawable.cat_face_watch)!!
+    private val cat = CatHead(this)
     private val mark = Wordmark(context, R.color.on_wall, 34f)
 
     init {
         contentDescription = "NoScrool"
+    }
+
+    /** Le chat suit la page des yeux. [scrolled] va de 0 à 1. */
+    fun look(scrolled: Float) {
+        cat.lookY = scrolled.coerceIn(0f, 1f)
+        cat.lookX = 0.7f - 1.2f * cat.lookY
+        invalidate()
+    }
+
+    private fun show(value: Float) {
+        shown = value
+        invalidate()
     }
 
     override fun onMeasure(w: Int, h: Int) {
@@ -117,41 +143,14 @@ class RollHeader(context: Context) : View(context) {
 
     override fun onDraw(canvas: Canvas) {
         val side = context.dp(SIDE).toFloat()
-        val w = width.toFloat()
-        val h = height.toFloat()
-
         canvas.save()
         canvas.translate(side, context.dp(18).toFloat())
         mark.draw(canvas)
         canvas.restore()
 
-        // À longueur de papier égale, c'est la section du rouleau qui diminue, pas son diamètre.
-        val tube = context.dp(40).toFloat()
-        val full = context.dp(122).toFloat()
-        val size = sqrt(tube * tube + (full * full - tube * tube) * (1 - used))
-        val top = h - size
-
-        val catWidth = context.dp(124)
-        val catLeft = (w - side - catWidth - context.dp(10)).toInt()
-        val catTop = (top - context.dp(60) - context.dp(38) * used).toInt()
-        cat.setBounds(catLeft, catTop, catLeft + catWidth, catTop + catWidth * 112 / 132)
-        cat.draw(canvas)
-
-        val middle = h - size / 2
-        rect(canvas, R.color.metal, 0f, middle - context.dp(5), w, middle + context.dp(5))
-        val out = context.dp(7).toFloat()
-        rect(canvas, R.color.kraft, side - out, middle - tube / 2, w - side + out, middle + tube / 2)
-        rect(canvas, R.color.kraft_shadow, side - out, middle + tube / 5, w - side + out, middle + tube / 2)
-        if (used < 1f) {
-            rect(canvas, R.color.paper, side, top, w - side, h)
-            rect(canvas, R.color.paper_light, side, top + size * 0.14f, w - side, top + size * 0.24f)
-            rect(canvas, R.color.paper_shadow, side, top + size * 0.8f, w - side, h)
-        }
-    }
-
-    private fun rect(canvas: Canvas, color: Int, l: Float, t: Float, r: Float, b: Float) {
-        paint.color = context.getColor(color)
-        canvas.drawRect(l, t, r, b, paint)
+        val top = height - rollSize(context, shown)
+        cat.draw(canvas, width - side - context.dp(134), top - context.dp(60) - context.dp(38) * shown, context.dp(124))
+        canvas.drawRoll(context, paint, side, width.toFloat(), height.toFloat(), shown)
     }
 
     companion object {
@@ -231,11 +230,33 @@ fun Context.verdict(level: Level): View? {
     }
 }
 
-/** Très gros chiffre, sans le vide que la police laisse au-dessus et en dessous. */
-fun Context.counter(value: String): TextView = text(value, 132f, voice = Voice.DISPLAY).apply {
-    includeFontPadding = false
-    val ink = Rect().also { paint.getTextBounds("0", 0, 1, it) }
-    val m = paint.fontMetricsInt
-    setPadding(0, m.ascent - ink.top, 0, ink.bottom - m.descent)
+/** Une vue qui a quelque chose à jouer quand la feuille se déroule. */
+interface Lively {
+    fun play()
 }
 
+/** Très gros chiffre, sans le vide que la police laisse au-dessus et en dessous. */
+@SuppressLint("AppCompatCustomView", "ViewConstructor")
+class Counter(context: Context, private val value: Int) : TextView(context), Lively {
+    init {
+        text = "$value"
+        textSize = 132f
+        typeface = Voice.DISPLAY.typeface(context)
+        setTextColor(context.getColor(R.color.ink))
+        includeFontPadding = false
+        val ink = Rect().also { paint.getTextBounds("0", 0, 1, it) }
+        val m = paint.fontMetricsInt
+        setPadding(0, m.ascent - ink.top, 0, ink.bottom - m.descent)
+    }
+
+    /** Descend jusqu'à sa valeur, comme on vide un rouleau. */
+    override fun play() {
+        if (!moves()) return
+        ValueAnimator.ofInt(value + 14, value).apply {
+            duration = 650
+            interpolator = DecelerateInterpolator(1.6f)
+            addUpdateListener { text = "${it.animatedValue}" }
+            start()
+        }
+    }
+}

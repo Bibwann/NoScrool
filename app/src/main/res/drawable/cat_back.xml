@@ -1,34 +1,129 @@
 <?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="360dp"
-    android:height="342dp"
-    android:viewportWidth="360"
-    android:viewportHeight="342">
-    <path
-        android:fillColor="@color/paper"
-        android:pathData="M206,0L322,0C325,40 319,78 323,112C306,121 292,106 276,117C258,127 242,108 228,118C219,124 211,118 205,121C209,80 203,40 206,0z" />
-    <path
-        android:pathData="M214,58.0h7M228,58.0h7M242,58.0h7M256,58.0h7M270,58.0h7M284,58.0h7M298,58.0h7M312,58.0h7"
-        android:strokeWidth="3"
-        android:strokeColor="@color/paper_shadow"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
-    <path
-        android:fillColor="@color/paper"
-        android:pathData="M214,186C226,178 240,194 256,182C272,174 288,192 304,180C314,174 322,182 330,180L338,300L222,308z" />
-    <path
-        android:pathData="M230,245.7h7M244,244.9h7M258,244.1h7M272,243.4h7M286,242.6h7M300,241.9h7M314,241.1h7"
-        android:strokeWidth="3"
-        android:strokeColor="@color/paper_shadow"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
-    <path
-        android:pathData="M126,330C186,346 214,318 198,292C188,274 202,260 214,266"
-        android:strokeWidth="24"
-        android:strokeColor="@color/cat"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
-    <path
-        android:fillColor="@color/cat"
-        android:pathData="M30,342C16,300 22,236 48,196C44,170 44,140 50,112C60,116 70,124 77,132C90,128 108,128 120,133C128,124 138,117 149,114C154,142 154,170 149,197C174,236 180,300 166,342z" />
-</vector>
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector
+            android:width="360dp"
+            android:height="342dp"
+            android:viewportWidth="360"
+            android:viewportHeight="342">
+            <path
+                android:fillColor="@color/paper"
+                android:pathData="M206,0L322,0C325,40 319,78 323,112C306,121 292,106 276,117C258,127 242,108 228,118C219,124 211,118 205,121C209,80 203,40 206,0z" />
+            <path
+                android:pathData="M214,58.0h7M228,58.0h7M242,58.0h7M256,58.0h7M270,58.0h7M284,58.0h7M298,58.0h7M312,58.0h7"
+                android:strokeWidth="3"
+                android:strokeColor="@color/paper_shadow"
+                android:strokeLineCap="round"
+                android:strokeLineJoin="round" />
+            <group
+                android:name="sheet"
+                android:pivotX="276"
+                android:pivotY="240">
+                <path
+                    android:fillColor="@color/paper"
+                    android:pathData="M214,186C226,178 240,194 256,182C272,174 288,192 304,180C314,174 322,182 330,180L338,300L222,308z" />
+                <path
+                    android:pathData="M230,245.7h7M244,244.9h7M258,244.1h7M272,243.4h7M286,242.6h7M300,241.9h7M314,241.1h7"
+                    android:strokeWidth="3"
+                    android:strokeColor="@color/paper_shadow"
+                    android:strokeLineCap="round"
+                    android:strokeLineJoin="round" />
+            </group>
+            <group
+                android:name="tail"
+                android:pivotX="126"
+                android:pivotY="330">
+                <path
+                    android:pathData="M126,330C186,346 214,318 198,292C188,274 202,260 214,266"
+                    android:strokeWidth="24"
+                    android:strokeColor="@color/cat"
+                    android:strokeLineCap="round"
+                    android:strokeLineJoin="round" />
+            </group>
+            <path
+                android:fillColor="@color/cat"
+                android:pathData="M30,342C16,300 22,236 48,196C44,170 44,140 50,112C60,116 70,124 77,132C90,128 108,128 120,133C128,124 138,117 149,114C154,142 154,170 149,197C174,236 180,300 166,342z" />
+        </vector>
+    </aapt:attr>
+    <target android:name="sheet">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator
+                    android:duration="800">
+                    <propertyValuesHolder android:propertyName="translateY" android:valueType="floatType">
+                        <keyframe
+                            android:fraction="0"
+                            android:value="-110"
+                            android:interpolator="@android:interpolator/fast_out_slow_in" />
+                        <keyframe
+                            android:fraction="0.55"
+                            android:value="0"
+                            android:interpolator="@android:interpolator/fast_out_slow_in" />
+                        <keyframe
+                            android:fraction="0.72"
+                            android:value="-9"
+                            android:interpolator="@android:interpolator/fast_out_slow_in" />
+                        <keyframe
+                            android:fraction="0.86"
+                            android:value="0"
+                            android:interpolator="@android:interpolator/fast_out_slow_in" />
+                        <keyframe
+                            android:fraction="1"
+                            android:value="0"
+                            android:interpolator="@android:interpolator/fast_out_slow_in" />
+                    </propertyValuesHolder>
+                </objectAnimator>
+                <objectAnimator
+                    android:duration="800">
+                    <propertyValuesHolder android:propertyName="rotation" android:valueType="floatType">
+                        <keyframe
+                            android:fraction="0"
+                            android:value="-16"
+                            android:interpolator="@android:interpolator/fast_out_slow_in" />
+                        <keyframe
+                            android:fraction="0.55"
+                            android:value="3"
+                            android:interpolator="@android:interpolator/fast_out_slow_in" />
+                        <keyframe
+                            android:fraction="1"
+                            android:value="0"
+                            android:interpolator="@android:interpolator/fast_out_slow_in" />
+                    </propertyValuesHolder>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="tail">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator
+                    android:duration="2600"
+                    android:repeatCount="infinite">
+                    <propertyValuesHolder android:propertyName="rotation" android:valueType="floatType">
+                        <keyframe
+                            android:fraction="0"
+                            android:value="0"
+                            android:interpolator="@android:interpolator/fast_out_slow_in" />
+                        <keyframe
+                            android:fraction="0.25"
+                            android:value="5"
+                            android:interpolator="@android:interpolator/fast_out_slow_in" />
+                        <keyframe
+                            android:fraction="0.5"
+                            android:value="0"
+                            android:interpolator="@android:interpolator/fast_out_slow_in" />
+                        <keyframe
+                            android:fraction="0.75"
+                            android:value="-5"
+                            android:interpolator="@android:interpolator/fast_out_slow_in" />
+                        <keyframe
+                            android:fraction="1"
+                            android:value="0"
+                            android:interpolator="@android:interpolator/fast_out_slow_in" />
+                    </propertyValuesHolder>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+</animated-vector>
