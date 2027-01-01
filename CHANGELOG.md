@@ -1,5 +1,9 @@
 # Changements
 
+## 1.3
+
+- Première version publiée sur GitHub : à partir de la 1.2, l'appli se met à jour toute seule.
+
 ## 1.2
 
 - Les sites TikTok, Instagram et YouTube sont limités aussi dans le navigateur.
