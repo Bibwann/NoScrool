@@ -1,5 +1,6 @@
 package app.noscrool.core
 
+import java.time.LocalDate
 import java.time.ZoneId
 
 enum class BlockReason { SCROLLS, MINUTES, NIGHT, BREAK }
@@ -28,16 +29,20 @@ sealed interface Decision {
  * Aucune dépendance Android : tout est testable sur la JVM. À n'utiliser que depuis un seul thread.
  */
 class Guard(
-    private val zone: ZoneId,
+    /** Relu à chaque fois : le fuseau change en voyage. */
+    private val currentZone: () -> ZoneId,
     var settings: Settings,
     today: DayStats,
     pause: Pause? = null,
+    /** Changement de jour : range l'ancien et rend le nouveau, déjà entamé si l'heure du téléphone a reculé. */
+    private val turnPage: (DayStats, LocalDate) -> DayStats = { _, day -> DayStats(day) },
 ) {
     var today: DayStats = today
         private set
     var pause: Pause? = pause
         private set
 
+    private val zone: ZoneId get() = currentZone()
     private var pkg: String? = null
     private var app: TargetApp? = null
     private var screen = Screen(Surface.OTHER)
@@ -174,7 +179,7 @@ class Guard(
     /** Statistiques du jour, remises à zéro si la journée a changé. */
     fun roll(now: Long): DayStats {
         val day = Day.of(now, zone)
-        if (day != today.day) today = DayStats(day)
+        if (day != today.day) today = turnPage(today, day)
         return today
     }
 
@@ -208,10 +213,16 @@ class Guard(
 
     private fun blockReason(now: Long): Pair<BlockReason, Long>? = when {
         settings.isNight(now, zone) -> BlockReason.NIGHT to settings.nightEndsAt(now, zone)
-        today.quotaScrolls >= settings.scrollsPerDay -> BlockReason.SCROLLS to Day.nextStart(now, zone)
-        today.quotaMillis >= settings.minutesPerDay * 60_000L -> BlockReason.MINUTES to Day.nextStart(now, zone)
+        today.quotaScrolls >= settings.scrollsPerDay -> BlockReason.SCROLLS to quotaBackAt(now)
+        today.quotaMillis >= settings.minutesPerDay * 60_000L -> BlockReason.MINUTES to quotaBackAt(now)
         now < breakUntil -> BlockReason.BREAK to breakUntil
         else -> null
+    }
+
+    /** Le quota se recharge à 4 h, mais le scroll ne rouvre qu'à la fin de la nuit. */
+    private fun quotaBackAt(now: Long): Long {
+        val start = Day.nextStart(now, zone)
+        return if (settings.isNight(start, zone)) settings.nightEndsAt(start, zone) else start
     }
 
     companion object {

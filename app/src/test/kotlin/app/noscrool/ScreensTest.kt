@@ -1,24 +1,28 @@
 package app.noscrool
 
-import android.app.Activity
+import android.content.ComponentName
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.view.View
 import android.view.View.MeasureSpec
+import android.view.ViewGroup
 import android.widget.TextView
 import app.noscrool.core.AppUse
 import app.noscrool.core.BlockReason
 import app.noscrool.core.DayStats
 import app.noscrool.core.Decision
 import app.noscrool.core.TargetApp
+import app.noscrool.guard.GuardService
 import app.noscrool.guard.Veil
 import app.noscrool.guard.VeilActions
 import app.noscrool.guard.VeilInfo
 import app.noscrool.ui.children
 import app.noscrool.ui.healthPage
 import app.noscrool.ui.MainActivity
+import app.noscrool.ui.RollHeader
 import app.noscrool.ui.settingsPage
 import app.noscrool.ui.todayPage
 import org.junit.Assert.assertEquals
@@ -81,7 +85,7 @@ class ScreensTest {
         view.layout(0, 0, view.measuredWidth, view.measuredHeight)
         System.getenv("SCREENSHOTS")?.let { dir ->
             val b = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-            Canvas(b).apply { drawColor(activity.getColor(R.color.bg)); view.draw(this) }
+            Canvas(b).apply { drawColor(activity.getColor(R.color.wall)); view.draw(this) }
             File(dir, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 90, it) }
         }
         return view
@@ -89,7 +93,7 @@ class ScreensTest {
 
     private fun texts(view: View): List<TextView> = when (view) {
         is TextView -> listOf(view)
-        is android.view.ViewGroup -> view.children.flatMap(::texts)
+        is ViewGroup -> view.children.flatMap(::texts)
         else -> emptyList()
     }
 
@@ -99,6 +103,13 @@ class ScreensTest {
         val e = engine()
         val today = shot("aujourdhui$suffix", activity.todayPage(e))
         assertEquals("39", today.find("39").text)
+        listOf(0f, 0.35f, 1f).forEach { used -> shot("rouleau$suffix-$used", RollHeader(activity).apply { this.used = used }) }
+        Settings.Secure.putString(
+            activity.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+            ComponentName(activity, GuardService::class.java).flattenToString(),
+        )
+        val home = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        shot("accueil$suffix", home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0), 2400)
         shot("sante$suffix", activity.healthPage(e))
         shot("reglages$suffix", activity.settingsPage(e))
     }
@@ -110,13 +121,13 @@ class ScreensTest {
     @Config(qualifiers = "+night")
     fun pagesSombre() = pages("-sombre")
 
-    private fun veil(name: String, d: Decision): View =
-        shot(name, Veil.content(activity, d, VeilInfo(TargetApp.INSTAGRAM, 24, 11, 2), actions, Handler(Looper.getMainLooper())), 2100)
+    private fun veil(name: String, d: Decision, scrolls: Int = 60): View =
+        shot(name, Veil.content(activity, d, VeilInfo(TargetApp.INSTAGRAM, scrolls, 60, 19, 30, 2), actions, Handler(Looper.getMainLooper())), 2100)
 
     @Test
     fun `l'attente se debloque apres le compte a rebours`() {
-        val v = veil("attente", Decision.Gate(8, false))
-        val go = v.find("Scroller")
+        val v = veil("attente", Decision.Gate(8, false), scrolls = 21)
+        val go = v.find("Scroller (")
         go.performClick()
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(7))
         assertFalse(go.isEnabled)
@@ -131,7 +142,8 @@ class ScreensTest {
     fun `le blocage mene aux messages`() {
         val until = System.currentTimeMillis()
         veil("bloque", Decision.Blocked(BlockReason.SCROLLS, until, false)).find("Aller à mes messages").performClick()
-        veil("bloque-pote", Decision.Blocked(BlockReason.NIGHT, until, true)).find("Retour à la conversation").performClick()
+        veil("nuit", Decision.Blocked(BlockReason.NIGHT, until, false))
+        veil("bloque-pote", Decision.Blocked(BlockReason.SCROLLS, until, true)).find("Retour à la conversation").performClick()
         assertEquals(listOf("messages", "back"), calls)
     }
 }

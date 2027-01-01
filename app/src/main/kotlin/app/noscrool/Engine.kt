@@ -9,7 +9,8 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 /** L'état partagé entre le service qui bloque et l'interface. À utiliser depuis le thread principal. */
-class Engine(val store: Store, private val zone: ZoneId = ZoneId.systemDefault()) {
+class Engine(val store: Store, private val currentZone: () -> ZoneId = ZoneId::systemDefault) {
+    private val zone: ZoneId get() = currentZone()
     val guard: Guard
 
     /** Une appli surveillée est à l'écran : ce n'est pas le moment d'installer une mise à jour. */
@@ -19,7 +20,10 @@ class Engine(val store: Store, private val zone: ZoneId = ZoneId.systemDefault()
         val now = System.currentTimeMillis()
         val day = Day.of(now, zone)
         store.firstDay(day)
-        guard = Guard(zone, store.settings, store.day(day) ?: DayStats(day), store.pause)
+        guard = Guard(currentZone, store.settings, store.day(day) ?: DayStats(day), store.pause) { old, new ->
+            store.save(old)
+            store.day(new) ?: DayStats(new)
+        }
         refresh(now)
     }
 

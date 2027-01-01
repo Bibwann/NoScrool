@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="360dp"
+    android:height="342dp"
+    android:viewportWidth="360"
+    android:viewportHeight="342">
+    <path
+        android:pathData="M108,330C58,338 30,300 46,262C56,238 40,222 26,228"
+        android:strokeWidth="24"
+        android:strokeColor="@color/cat"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:fillColor="@color/cat"
+        android:pathData="M102,342C84,300 90,240 116,200L230,200C258,240 264,300 246,342z" />
+    <path
+        android:fillColor="@color/cat"
+        android:pathData="M122,150C118,124 120,98 127,80C136,84 147,94 154,102C166,98 184,98 195,103C204,94 214,85 224,82C230,102 231,126 227,151C222,176 199,187 174,187C147,187 127,175 122,150z" />
+    <path
+        android:fillColor="@color/paper_shadow"
+        android:pathData="M131,95C137,99 143,104 146,108C140,111 134,115 131,119C129,111 129,102 131,95z" />
+    <path
+        android:fillColor="@color/paper_shadow"
+        android:pathData="M219,96C213,100 207,105 204,109C210,112 215,116 219,120C221,112 221,103 219,96z" />
+    <path
+        android:fillColor="@color/eye"
+        android:pathData="M136,138a15,16 0,1 1,30 0a15,16 0,1 1,-30 0z" />
+    <path
+        android:fillColor="@color/eye"
+        android:pathData="M182,137a15,16 0,1 1,30 0a15,16 0,1 1,-30 0z" />
+    <path
+        android:fillColor="@color/pupil"
+        android:pathData="M145,139a6,11 0,1 1,12 0a6,11 0,1 1,-12 0z" />
+    <path
+        android:fillColor="@color/pupil"
+        android:pathData="M191,138a6,11 0,1 1,12 0a6,11 0,1 1,-12 0z" />
+    <path
+        android:fillColor="@color/paper"
+        android:pathData="M167,155C171,153 178,153 182,155C180,160 177,163 174,164C171,163 168,160 167,155z" />
+    <path
+        android:pathData="M144,159L108,153M144,165L111,170M204,159L240,152M204,165L238,169"
+        android:strokeWidth="2.5"
+        android:strokeColor="@color/eye"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:fillColor="@color/paper"
+        android:pathData="M92,168C146,163 204,163 262,169C258,206 264,244 259,282C204,287 148,287 94,281C99,244 88,206 92,168z" />
+    <path
+        android:fillColor="@color/paper_shadow"
+        android:pathData="M93,262C148,268 206,268 260,262L259,282C204,287 148,287 94,281C95,274 94,268 93,262z" />
+    <path
+        android:fillColor="@color/eye"
+        android:pathData="M154,196C156,192 160,191 164,193L204,213C209,216 209,221 204,224L164,246C160,248 155,246 154,242z" />
+    <path
+        android:fillColor="@color/cat"
+        android:pathData="M93,166a19,13 0,1 1,38 0a19,13 0,1 1,-38 0z" />
+    <path
+        android:pathData="M106,168v7M117,168v7"
+        android:strokeWidth="2.5"
+        android:strokeColor="@color/eye"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:fillColor="@color/cat"
+        android:pathData="M219,167a19,13 0,1 1,38 0a19,13 0,1 1,-38 0z" />
+    <path
+        android:pathData="M232,169v7M243,169v7"
+        android:strokeWidth="2.5"
+        android:strokeColor="@color/eye"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

@@ -1,12 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Lumière éteinte. La nuit, tous les chats sont gris. -->
 <resources>
-    <color name="bg">#0F1513</color>
-    <color name="surface">#1A2320</color>
-    <color name="ink">#E7EFEB</color>
-    <color name="muted">#9AABA4</color>
-    <color name="line">#2E3A36</color>
-    <color name="accent">#35A98C</color>
-    <color name="on_accent">#06130F</color>
-    <color name="watch">#E5A04B</color>
-    <color name="high">#F0826E</color>
+    <color name="wall">#14204A</color>
+    <color name="floor">#0B1330</color>
+    <color name="on_wall">#F3E3E8</color>
+
+    <color name="paper">#C27F93</color>
+    <color name="paper_shadow">#9A5B6F</color>
+    <color name="paper_light">#D9A1B1</color>
+    <color name="muted">#2C0F18</color>
+
+    <color name="kraft">#94703F</color>
+    <color name="kraft_shadow">#75562E</color>
+    <color name="kraft_light">#AD8A5C</color>
+    <color name="kraft_hole">#21150B</color>
+
+    <color name="cat">#8D93A9</color>
+    <color name="metal">#4B5680</color>
+
+    <color name="bar">#080D22</color>
+    <color name="on_bar">#F3E3E8</color>
 </resources>

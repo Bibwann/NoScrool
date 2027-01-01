@@ -11,16 +11,23 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.LinearLayout
 import android.widget.TextView
 import app.noscrool.R
-import app.noscrool.core.Level
 
 // Petite boîte à outils pour construire l'interface sans dépendance externe.
+// La direction artistique est décrite dans docs/da.md.
 
-fun Context.dp(value: Int): Int = (value * resources.displayMetrics.density + 0.5f).toInt()
+/** L'affiche parle en [DISPLAY], le reste en [BODY] et [STRONG]. */
+enum class Voice(private val font: Int) {
+    DISPLAY(R.font.display), BODY(R.font.body), STRONG(R.font.strong);
 
-val MEDIUM: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    private var loaded: Typeface? = null
+    fun typeface(c: Context): Typeface = loaded ?: c.resources.getFont(font).also { loaded = it }
+}
+
+fun Context.dp(value: Number): Int = (value.toFloat() * resources.displayMetrics.density + 0.5f).toInt()
 
 fun Context.column(pad: Int = 0): LinearLayout = LinearLayout(this).apply {
     orientation = LinearLayout.VERTICAL
@@ -32,65 +39,66 @@ fun Context.row(): LinearLayout = LinearLayout(this).apply {
     gravity = Gravity.CENTER_VERTICAL
 }
 
-fun Context.text(value: CharSequence, size: Float = 15f, color: Int = R.color.ink, medium: Boolean = false): TextView =
+private val GLUE = Regex(""" (?=[»%?!:;])|(?<=«) |(?<=\d) (?=(?:min|h|s)\b)""")
+
+/** Apostrophes courbes, et espaces insécables : pas de « % » ou de « ? » seul en début de ligne. */
+fun unbroken(value: CharSequence): String = GLUE.replace(value, "\u00A0").replace('\'', '’')
+
+fun Context.text(value: CharSequence, size: Float = 16f, color: Int = R.color.ink, voice: Voice = Voice.BODY): TextView =
     TextView(this).apply {
         text = unbroken(value)
         textSize = size
         setTextColor(getColor(color))
-        setLineSpacing(0f, 1.15f)
-        if (medium) typeface = MEDIUM
+        typeface = voice.typeface(context)
+        setLineSpacing(0f, if (voice == Voice.DISPLAY) 0.92f else 1.12f)
     }
 
-private val GLUE = Regex(""" (?=[»%?!:;])|(?<=«) |(?<=\d) (?=(?:min|h|s)\b)""")
+fun Context.title(value: CharSequence, size: Float = 25f, color: Int = R.color.ink): TextView =
+    text(value, size, color, Voice.DISPLAY).apply { isAccessibilityHeading = true }
 
-/** Espaces insécables : pas de « % » ou de « ? » seul en début de ligne. */
-fun unbroken(value: CharSequence): String = GLUE.replace(value, "\u00A0")
+/** Titre à l'intérieur d'une section. */
+fun Context.subtitle(value: CharSequence): TextView = text(value, 20f, voice = Voice.STRONG).apply { isAccessibilityHeading = true }
 
-fun Context.title(value: CharSequence): TextView = text(value, 20f, medium = true).apply { isAccessibilityHeading = true }
-
-fun Context.shape(color: Int, radius: Int = 16, stroke: Int? = null): GradientDrawable = GradientDrawable().apply {
-    cornerRadius = dp(radius).toFloat()
+private fun Context.shape(color: Int, stroke: Int? = null): GradientDrawable = GradientDrawable().apply {
+    cornerRadius = dp(12).toFloat()
     setColor(color)
-    stroke?.let { setStroke(dp(1), it) }
+    stroke?.let { setStroke(dp(2), it) }
 }
 
-private fun Context.pressable(shape: GradientDrawable, ripple: Int): RippleDrawable =
-    RippleDrawable(ColorStateList.valueOf(ripple and 0x00FFFFFF or 0x33000000), shape, shape(Color.WHITE, 14))
-
-fun Context.button(label: CharSequence, primary: Boolean, onClick: (View) -> Unit): TextView =
-    text(label, 16f, if (primary) R.color.on_accent else R.color.ink, medium = true).apply {
+/** @param wall le bouton est posé sur le mur bleu, pas sur le papier. */
+fun Context.button(label: CharSequence, primary: Boolean, wall: Boolean = false, onClick: (View) -> Unit): TextView {
+    val line = if (wall) R.color.on_wall else R.color.ink
+    val front = if (primary) (if (wall) R.color.ink else R.color.paper) else line
+    return text(label, 17f, front, Voice.STRONG).apply {
         gravity = Gravity.CENTER
-        minHeight = dp(52)
-        setPadding(dp(18), dp(12), dp(18), dp(12))
-        background = if (primary) pressable(shape(getColor(R.color.accent), 14), getColor(R.color.on_accent))
-        else pressable(shape(getColor(R.color.surface), 14, getColor(R.color.line)), getColor(R.color.ink))
+        includeFontPadding = false
+        minHeight = dp(54)
+        setPadding(dp(16), dp(12), dp(16), dp(12))
+        val back = if (primary) shape(getColor(if (wall) R.color.paper else R.color.ink)) else shape(Color.TRANSPARENT, getColor(line))
+        background = RippleDrawable(ColorStateList.valueOf(getColor(front) and 0x00FFFFFF or 0x33000000), back, shape(Color.WHITE))
         setOnClickListener(onClick)
         accessibilityDelegate = ButtonRole
     }
+}
 
-/** Action discrète, sans contour. */
-fun Context.link(label: CharSequence, onClick: (View) -> Unit): TextView =
-    text(label, 15f, R.color.accent, medium = true).apply {
+/** Action discrète, soulignée comme un lien. */
+fun Context.link(label: CharSequence, wall: Boolean = false, onClick: (View) -> Unit): TextView =
+    text(label, 16f, if (wall) R.color.on_wall else R.color.ink, Voice.STRONG).apply {
         gravity = Gravity.CENTER_VERTICAL
         minHeight = dp(48)
+        paintFlags = paintFlags or android.graphics.Paint.UNDERLINE_TEXT_FLAG
         setOnClickListener(onClick)
         accessibilityDelegate = ButtonRole
     }
 
 private object ButtonRole : View.AccessibilityDelegate() {
-    override fun onInitializeAccessibilityNodeInfo(host: View, info: android.view.accessibility.AccessibilityNodeInfo) {
+    override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
         super.onInitializeAccessibilityNodeInfo(host, info)
         info.className = "android.widget.Button"
     }
 }
 
-/** @param linkLast le dernier élément est un lien, qui a déjà sa propre marge. */
-fun Context.card(linkLast: Boolean = false): LinearLayout = column(18).apply {
-    background = shape(getColor(R.color.surface))
-    if (linkLast) setPadding(paddingLeft, paddingTop, paddingRight, dp(4))
-}
-
-fun LinearLayout.add(view: View, top: Int = 0, width: Int = MATCH_PARENT, height: Int = WRAP_CONTENT, weight: Float = 0f): View {
+fun <T : View> LinearLayout.add(view: T, top: Int = 0, width: Int = MATCH_PARENT, height: Int = WRAP_CONTENT, weight: Float = 0f): T {
     addView(
         view,
         LinearLayout.LayoutParams(width, height, weight).apply {
@@ -105,25 +113,12 @@ fun View.setEnabledLook(enabled: Boolean) {
     alpha = if (enabled) 1f else 0.45f
 }
 
-val Level.color: Int
-    get() = when (this) {
-        Level.GOOD -> R.color.accent
-        Level.WATCH -> R.color.watch
-        Level.HIGH -> R.color.high
-        Level.INFO -> R.color.muted
-    }
-
-/** Le niveau est toujours écrit en plus de la couleur. */
-val Level.label: String?
-    get() = when (this) {
-        Level.GOOD -> "Bien"
-        Level.WATCH -> "À surveiller"
-        Level.HIGH -> "Élevé"
-        Level.INFO -> null
-    }
-
 fun plural(n: Int, one: String, many: String = one + "s"): String = "$n ${if (n < 2) one else many}"
 
 fun clock(minutes: Int): String = "%d h %02d".format(minutes / 60, minutes % 60)
 
 val ViewGroup.children: List<View> get() = (0 until childCount).map(::getChildAt)
+
+fun View.center() {
+    (layoutParams as LinearLayout.LayoutParams).gravity = Gravity.CENTER_HORIZONTAL
+}

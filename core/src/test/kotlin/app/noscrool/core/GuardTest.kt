@@ -26,7 +26,7 @@ private fun at(hour: Int, minute: Int = 0, day: Int = 15): Long =
     LocalDateTime.of(2027, 1, day, hour, minute).atZone(ZONE).toInstant().toEpochMilli()
 
 private class Phone(settings: Settings = Settings(gateSeconds = 0), var now: Long = at(15)) {
-    val guard = Guard(ZONE, settings, DayStats(Day.of(now, ZONE)))
+    val guard = Guard({ ZONE }, settings, DayStats(Day.of(now, ZONE)))
 
     fun open(pkg: String) = guard.onForeground(now, pkg)
     fun see(screen: Screen) = guard.onScreen(now, screen)
@@ -49,7 +49,7 @@ class GuardTest {
         assertEquals(Decision.Scrolling, p.swipe())
         val d = assertIs<Decision.Blocked>(p.swipe())
         assertEquals(BlockReason.SCROLLS, d.reason)
-        assertEquals(at(4, day = 16), d.until)
+        assertEquals(at(7, day = 16), d.until, "rechargé à 4 h, mais la nuit dure jusqu'à 7 h")
 
         p.swipe()
         assertEquals(3, p.guard.today.scrolls, "un swipe sous l'écran de blocage ne compte pas")
@@ -240,7 +240,7 @@ class GuardTest {
         val p = Phone(Settings(gateSeconds = 0, scrollsPerDay = 1, nightEnabled = false), now = at(23, 50))
         p.open(TT); p.see(REELS_TAB); p.swipe()
         p.now = at(0, 30, day = 16)
-        assertIs<Decision.Blocked>(p.see(REELS_TAB))
+        assertEquals(at(4, day = 16), assertIs<Decision.Blocked>(p.see(REELS_TAB)).until)
         assertTrue(p.guard.today.nightMillis == 0L)
         p.now = at(4, 1, day = 16)
         assertEquals(Decision.Scrolling, p.see(REELS_TAB))

@@ -8,6 +8,7 @@ import app.noscrool.core.ScreenSnapshot
 import app.noscrool.core.TargetApp
 
 /**
+ * @param bottom bas de la fenêtre, en coordonnées de l'écran
  * @param tabsTop haut de la barre d'onglets, pour la laisser accessible sous l'écran de blocage
  * @param searchBottom bas de la barre de recherche, idem
  * @param messages bouton qui mène aux messages
@@ -15,6 +16,7 @@ import app.noscrool.core.TargetApp
 class ScreenRead(
     val snapshot: ScreenSnapshot,
     val height: Int,
+    val bottom: Int,
     val tabsTop: Int?,
     val searchBottom: Int?,
     val messages: AccessibilityNodeInfo?,
@@ -81,7 +83,7 @@ object ScreenReader {
 
         return ScreenRead(
             ScreenSnapshot(app, activity, ids, selectedIds, selectedLabels, pager),
-            screen.height(), tabsTop, searchBottom, messages,
+            screen.height(), screen.bottom, tabsTop, searchBottom, messages,
         )
     }
 

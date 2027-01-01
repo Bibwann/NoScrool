@@ -20,19 +20,19 @@ import app.noscrool.core.TargetApp
 import app.noscrool.guard.Diagnostic
 import app.noscrool.update.Updater
 
-fun MainActivity.settingsPage(engine: Engine): View = column(20).apply {
+fun MainActivity.settingsPage(engine: Engine): Sheet = Sheet(this).apply {
     val s = engine.wanted
     fun change(new: Settings) {
         engine.request(new)
         render()
     }
 
-    add(title("Limites"), top = 8)
+    add(title("Limites", 40f))
     add(
         text(
             if (engine.store.pending != null) "Une partie de tes changements est plus souple : elle s'appliquera demain à 4 h."
             else "Plus strict : tout de suite. Plus souple : demain à 4 h, pour ne pas céder sur le moment.",
-            15f, if (engine.store.pending != null) R.color.watch else R.color.muted,
+            17f, voice = if (engine.store.pending != null) Voice.STRONG else Voice.BODY,
         ),
         top = 6,
     )
@@ -59,14 +59,16 @@ fun MainActivity.settingsPage(engine: Engine): View = column(20).apply {
     add(stepper("Attente avant de scroller", "${s.gateSeconds} s", s.gateSeconds, 0..60, 1) { change(s.copy(gateSeconds = it)) })
     add(stepper("Pauses par jour", "${s.pausesPerDay}", s.pausesPerDay, 0..10, 1) { change(s.copy(pausesPerDay = it)) })
 
-    add(title("Nuit"), top = 32)
+    perforation()
+    add(title("Nuit"), top = 22)
     add(toggle("Bloquer le scroll la nuit", s.nightEnabled) { change(s.copy(nightEnabled = it)) }, top = 6)
     if (s.nightEnabled) {
         add(time("Début", s.nightStart) { change(s.copy(nightStart = it)) })
         add(time("Fin", s.nightEnd) { change(s.copy(nightEnd = it)) })
     }
 
-    add(title("Applis"), top = 32)
+    perforation()
+    add(title("Applis"), top = 22)
     TargetApp.entries.forEach { app ->
         add(toggle(app.label, app in s.apps) { change(s.copy(apps = if (it) s.apps + app else s.apps - app)) }, top = 2)
     }
@@ -75,47 +77,49 @@ fun MainActivity.settingsPage(engine: Engine): View = column(20).apply {
         add(toggle("Explorer Instagram", s.limitExplore) { change(s.copy(limitExplore = it)) })
     }
 
-    add(title("Mises à jour"), top = 32)
+    perforation()
+    add(title("Mises à jour"), top = 22)
     add(updates(), top = 6)
 
-    add(title("Ça bloque mal ?"), top = 32)
+    perforation()
+    add(title("Ça bloque mal ?"), top = 22)
     add(diagnostic(), top = 6)
 }
 
 private fun Activity.stepper(label: String, shown: String, value: Int, range: IntRange, step: Int, set: (Int) -> Unit): View =
     row().apply {
         minimumHeight = dp(56)
-        add(text(label, 16f), width = 0, weight = 1f)
+        add(text(label, 17f), width = 0, weight = 1f)
         fun round(sign: String, spoken: String, next: Int) = button(sign, false) { set(next) }.apply {
             contentDescription = "$label : $spoken"
             setPadding(0, 0, 0, 0)
             minHeight = dp(44)
             setEnabledLook(next != value)
         }
-        // Les pas tombent sur des valeurs rondes, même si on part de 8 s ou d'un ancien réglage.
         add(round("−", "moins", (value - step).coerceIn(range)), width = dp(48), height = dp(44))
         add(
-            text(shown, 16f, medium = true).apply { gravity = Gravity.CENTER; fontFeatureSettings = "tnum" },
-            width = dp(70),
+            text(shown, 17f, voice = Voice.STRONG).apply { gravity = Gravity.CENTER; fontFeatureSettings = "tnum" },
+            width = dp(74),
         )
         add(round("+", "plus", (value + step).coerceIn(range)), width = dp(48), height = dp(44))
     }
 
 private fun Activity.toggle(label: String, on: Boolean, set: (Boolean) -> Unit): View = Switch(this).apply {
-    text = label
-    textSize = 16f
+    text = unbroken(label)
+    textSize = 17f
+    typeface = Voice.BODY.typeface(context)
     setTextColor(getColor(R.color.ink))
     minHeight = dp(52)
     val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
-    thumbTintList = ColorStateList(states, intArrayOf(getColor(R.color.accent), getColor(R.color.muted)))
-    trackTintList = ColorStateList(states, intArrayOf(getColor(R.color.accent), getColor(R.color.muted)))
+    thumbTintList = ColorStateList(states, intArrayOf(getColor(R.color.ink), getColor(R.color.paper_shadow)))
+    trackTintList = ColorStateList(states, intArrayOf(getColor(R.color.ink), getColor(R.color.muted)))
     isChecked = on
     setOnCheckedChangeListener { _, checked -> set(checked) }
 }
 
 private fun Activity.time(label: String, value: Int, set: (Int) -> Unit): View = row().apply {
     minimumHeight = dp(56)
-    add(text(label, 16f), width = 0, weight = 1f)
+    add(text(label, 17f), width = 0, weight = 1f)
     val pick = button(clock(value), false) {
         TimePickerDialog(context, { _, h, m -> set(h * 60 + m) }, value / 60, value % 60, true).show()
     }
@@ -125,11 +129,11 @@ private fun Activity.time(label: String, value: Int, set: (Int) -> Unit): View =
 }
 
 private fun MainActivity.updates(): View = column().apply {
-    val status = text("Version ${BuildConfig.VERSION_NAME}. ${Updater.lastStatus(context)}", 15f, R.color.muted)
+    val status = text("Version ${BuildConfig.VERSION_NAME}. ${Updater.lastStatus(context)}", 17f)
     add(status)
     if (!packageManager.canRequestPackageInstalls()) {
         add(
-            text("Autorise NoScrool à installer des applis pour qu'il se mette à jour tout seul.", 15f, R.color.muted),
+            text("Autorise NoScrool à installer des applis pour qu'il se mette à jour tout seul.", 17f),
             top = 6,
         )
         add(
@@ -165,7 +169,7 @@ private fun MainActivity.diagnostic(): View = column().apply {
                 Diagnostic.isRunning(now) -> "Enregistrement en cours (2 min). Va dans l'appli qui pose problème, ouvre le fil, une conversation et une vidéo envoyée par un pote, puis reviens ici."
                 else -> "Si une appli change, la détection peut se tromper. Le diagnostic note les identifiants techniques des écrans pendant 2 min, pas tes messages."
             },
-            15f, R.color.muted,
+            17f,
         ),
     )
     add(

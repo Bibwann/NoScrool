@@ -1,13 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Papier toilette rose, carton, mur bleu, chat noir. Voir docs/da.md. -->
 <resources>
-    <color name="bg">#F2F5F4</color>
-    <color name="surface">#FFFFFF</color>
-    <color name="ink">#13201C</color>
-    <color name="muted">#566660</color>
-    <color name="line">#D9E0DD</color>
-    <color name="accent">#007F66</color>
-    <color name="on_accent">#FFFFFF</color>
-    <color name="watch">#A55A00</color>
-    <color name="high">#B3321F</color>
-    <color name="icon_bg">#007F66</color>
+    <color name="wall">#2F62D0</color>
+    <color name="floor">#1F4AA6</color>
+    <color name="on_wall">#FFFFFF</color>
+
+    <color name="paper">#F5A8BC</color>
+    <color name="paper_shadow">#DE8099</color>
+    <color name="paper_light">#FBD0DA</color>
+    <color name="ink">#141414</color>
+    <color name="muted">#5F2738</color>
+
+    <color name="kraft">#C99A63</color>
+    <color name="kraft_shadow">#A57845</color>
+    <color name="kraft_light">#E2BC8A</color>
+    <color name="kraft_hole">#3B2717</color>
+
+    <color name="cat">#141414</color>
+    <color name="eye">#FFFFFF</color>
+    <color name="pupil">#141414</color>
+    <color name="metal">#141414</color>
+
+    <!-- Le fond de l'icône, le même jour et nuit. -->
+    <color name="icon_wall">#2F62D0</color>
+
+    <color name="bar">#141414</color>
+    <color name="on_bar">#FFFFFF</color>
 </resources>

@@ -6,8 +6,6 @@ import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
 import android.view.View
-import android.widget.LinearLayout
-import android.widget.ScrollView
 import app.noscrool.Engine
 import app.noscrool.R
 import app.noscrool.core.PauseReason
@@ -16,12 +14,9 @@ import app.noscrool.core.PauseReason
 class PauseActivity : Activity() {
     private val engine by lazy { Engine.get(this) }
     private val handler = Handler(Looper.getMainLooper())
-    private lateinit var body: LinearLayout
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        body = column(28).apply { gravity = Gravity.CENTER_VERTICAL }
-        setContentView(ScrollView(this).apply { isFillViewport = true; addView(body) })
         askReason()
     }
 
@@ -32,44 +27,44 @@ class PauseActivity : Activity() {
         finish()
     }
 
-    private fun step(vararg views: Pair<View, Int>) {
+    private fun step(picture: Int, title: String, vararg views: Pair<View, Int>) {
         handler.removeCallbacksAndMessages(null)
-        body.removeAllViews()
-        views.forEach { (v, top) -> body.add(v, top) }
+        val words = column(24).apply {
+            add(title(title, 42f, R.color.on_wall))
+            views.forEach { (v, top) -> add(v, top) }
+        }
+        setContentView(poster(picture, words))
     }
 
-    private fun heading(value: String) = text(value, 28f, medium = true).apply { isAccessibilityHeading = true }
+    private fun say(value: String) = text(value, 18f, R.color.on_wall)
 
     private fun askReason() {
         if (!engine.guard.pauseOffer(now()).available) {
             return step(
-                heading("Plus de pause aujourd'hui") to 0,
-                text("Tes messages et les vidéos de tes potes restent ouverts.", 17f, R.color.muted) to 10,
-                button("Fermer", true) { finish() } to 32,
+                R.drawable.cat_end, "Plus de pause aujourd'hui",
+                say("Tes messages et les vidéos de tes potes restent ouverts.") to 10,
+                button("Fermer", true, wall = true) { finish() } to 22,
             )
         }
         val reasons = PauseReason.entries.mapIndexed { i, reason ->
-            button(reason.label, false) { answer(reason) } to if (i == 0) 28 else 10
+            button(reason.label, false, wall = true) { answer(reason) } to if (i == 0) 20 else 10
         }
-        step(heading("Pourquoi une pause ?") to 0, *reasons.toTypedArray(), cancel() to 14)
+        step(R.drawable.cat_pull, "Pourquoi une pause ?", *reasons.toTypedArray(), cancel() to 4)
     }
 
     private fun answer(reason: PauseReason) = when (reason) {
         PauseReason.FRIEND -> step(
-            heading("Pas besoin de pause") to 0,
-            text(
-                "Ouvre la vidéo depuis la conversation : elle passe toujours, même quota épuisé et même la nuit.",
-                17f, R.color.muted,
-            ) to 10,
-            button("OK, j'y vais", true) { back() } to 32,
-            button("Ça ne marche pas, pause quand même", false) { askDuration() } to 10,
+            R.drawable.cat_gift, "Pas besoin de pause",
+            say("Ouvre la vidéo depuis la conversation : elle passe toujours, même quota épuisé et même la nuit.") to 10,
+            button("OK, j'y vais", true, wall = true) { back() } to 22,
+            button("Ça ne marche pas, pause quand même", false, wall = true) { askDuration() } to 10,
         )
 
         PauseReason.BORED -> step(
-            heading("Si tu essayais autre chose ?") to 0,
-            text("${IDEAS.random()} L'envie de scroller passe souvent en quelques minutes.", 17f, R.color.muted) to 10,
-            button("OK, je laisse tomber", true) { finish() } to 32,
-            button("Pause quand même", false) { askDuration() } to 10,
+            R.drawable.cat_back, "Si tu essayais autre chose ?",
+            say("${IDEAS.random()} L'envie de scroller passe souvent en quelques minutes.") to 10,
+            button("OK, je laisse tomber", true, wall = true) { finish() } to 22,
+            button("Pause quand même", false, wall = true) { askDuration() } to 10,
         )
 
         PauseReason.SEARCH, PauseReason.OTHER -> askDuration()
@@ -78,23 +73,23 @@ class PauseActivity : Activity() {
     private fun askDuration() {
         val offer = engine.guard.pauseOffer(now())
         val choices = offer.durations.mapIndexed { i, minutes ->
-            button("$minutes min", false) { waitThenStart(minutes, offer.waitSeconds) } to if (i == 0) 28 else 10
+            button("$minutes min", false, wall = true) { waitThenStart(minutes, offer.waitSeconds) } to if (i == 0) 20 else 10
         }
         step(
-            heading("Combien de temps ?") to 0,
-            text("Le blocage reprend tout seul à la fin, ou si tu quittes les applis plus de 2 minutes.", 17f, R.color.muted) to 10,
+            R.drawable.cat_back, "Combien de temps ?",
+            say("Le blocage reprend tout seul à la fin, ou si tu quittes les applis plus de 2 minutes.") to 10,
             *choices.toTypedArray(),
-            cancel() to 14,
+            cancel() to 4,
         )
     }
 
     private fun waitThenStart(minutes: Int, seconds: Int) {
-        val count = text("$seconds", 88f).apply { fontFeatureSettings = "tnum" }
+        val count = counter("$seconds").apply { setTextColor(getColor(R.color.on_wall)) }
         step(
-            heading("Respire un coup") to 0,
-            count to 16,
-            text("La pause de $minutes min commence juste après. Chaque pause du jour fait attendre plus longtemps.", 17f, R.color.muted) to 8,
-            button("Finalement non", true) { finish() } to 32,
+            R.drawable.cat_sleep, "Respire un coup",
+            count to 12,
+            say("La pause de $minutes min commence juste après. Chaque pause du jour fait attendre plus longtemps.") to 12,
+            button("Finalement non", true, wall = true) { finish() } to 22,
         )
         fun tick(left: Int) {
             count.text = "$left"
@@ -107,7 +102,7 @@ class PauseActivity : Activity() {
         tick(seconds)
     }
 
-    private fun cancel() = link("Annuler") { finish() }.apply { gravity = Gravity.CENTER }
+    private fun cancel() = link("Annuler", wall = true) { finish() }.apply { gravity = Gravity.CENTER }
 
     private fun back() {
         intent.getStringExtra(RETURN_TO)?.let(packageManager::getLaunchIntentForPackage)?.let(::startActivity)

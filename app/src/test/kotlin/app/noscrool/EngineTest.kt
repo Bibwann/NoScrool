@@ -55,7 +55,7 @@ class EngineTest {
     @Test
     fun `apres l'installation, assouplir attend le lendemain`() {
         val now = System.currentTimeMillis()
-        val engine = Engine(store, zone)
+        val engine = Engine(store) { zone }
         engine.request(Settings.STRICT, now)
         assertEquals("le premier jour, tout est libre", Settings.STRICT, engine.guard.settings)
         assertNull(store.pending)
@@ -69,5 +69,15 @@ class EngineTest {
         engine.refresh(now + 3 * dayMs)
         assertEquals(Settings.SOFT, engine.guard.settings)
         assertNull(store.pending)
+    }
+
+    @Test
+    fun `reculer l'heure du telephone ne rend pas les scrolls`() {
+        val now = System.currentTimeMillis()
+        val day = Engine(store) { zone }.day(now)
+        store.save(DayStats(day, mapOf(TargetApp.TIKTOK to AppUse(12, 345_000))))
+        val engine = Engine(store) { zone }
+        assertEquals(0, engine.today(now + dayMs).quotaScrolls)
+        assertEquals(12, engine.today(now).quotaScrolls)
     }
 }

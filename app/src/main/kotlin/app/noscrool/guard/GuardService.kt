@@ -187,14 +187,17 @@ class GuardService : AccessibilityService(), VeilActions {
         val settings = guard.settings
         val info = VeilInfo(
             app,
-            scrollsLeft = (settings.scrollsPerDay - today.quotaScrolls).coerceAtLeast(0),
-            minutesLeft = (settings.minutesPerDay - (today.quotaMillis / 60_000).toInt()).coerceAtLeast(0),
+            scrolls = today.quotaScrolls,
+            scrollsMax = settings.scrollsPerDay,
+            minutes = (today.quotaMillis / 60_000).toInt(),
+            minutesMax = settings.minutesPerDay,
             pausesLeft = guard.pauseOffer(now()).left,
         )
         val read = read
-        val height = read?.height?.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
+        // Sans barre d'onglets, on couvre jusqu'en bas : une bande libre suffirait pour scroller.
+        val bottom = read?.tabsTop ?: read?.bottom?.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
         val top = if (surface == Surface.EXPLORE) read?.searchBottom ?: 0 else 0
-        veil.show(decision, info, top, (read?.tabsTop ?: height) - top)
+        veil.show(decision, info, top, bottom - top)
     }
 
     // --- Boutons de l'écran de blocage

@@ -1,10 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- La tête du chat, pour la barre de notifications. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="48"
-    android:viewportHeight="48">
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M18,0h12a6,6 0,0 1,6 6v22a6,6 0,0 1,-6 6h-12a6,6 0,0 1,-6 -6v-22a6,6 0,0 1,6 -6zM7,41h34a3.5,3.5 0,0 1,0 7h-34a3.5,3.5 0,0 1,0 -7z" />
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <group
+        android:scaleX="0.19"
+        android:scaleY="0.19"
+        android:translateX="12.00"
+        android:translateY="13.52">
+        <path
+            android:fillColor="#FFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M-52,8C-56,-18 -54,-44 -47,-62C-38,-58 -27,-48 -20,-40C-8,-44 10,-44 21,-39C30,-48 40,-57 50,-60C56,-40 57,-16 53,9C48,34 25,45 0,45C-27,45 -47,33 -52,8zM-38,-4a15,16 0,1 0,30 0a15,16 0,1 0,-30 0zM8,-5a15,16 0,1 0,30 0a15,16 0,1 0,-30 0zM-29,-3a6,10 0,1 1,12 0a6,10 0,1 1,-12 0zM17,-4a6,10 0,1 1,12 0a6,10 0,1 1,-12 0z" />
+    </group>
 </vector>
