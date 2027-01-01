@@ -1,0 +1,229 @@
+package app.noscrool.core
+
+import java.time.ZoneId
+
+enum class BlockReason { SCROLLS, MINUTES, NIGHT, BREAK }
+
+sealed interface Decision {
+    /** Rien à limiter sur cet écran. */
+    data object Idle : Decision
+
+    /** Blocage en pause. */
+    data object Paused : Decision
+
+    /** Vidéo envoyée par un pote : gratuite, jusqu'au premier swipe. */
+    data object FriendVideo : Decision
+
+    /** Scroll autorisé, décompté du quota. */
+    data object Scrolling : Decision
+
+    /** Attente avant de scroller. [afterFriend] : tu viens de dépasser la vidéo d'un pote. */
+    data class Gate(val seconds: Int, val afterFriend: Boolean) : Decision
+
+    data class Blocked(val reason: BlockReason, val until: Long, val afterFriend: Boolean) : Decision
+}
+
+/**
+ * Décide, à partir de ce qui est à l'écran, si le scroll passe ou non.
+ * Aucune dépendance Android : tout est testable sur la JVM. À n'utiliser que depuis un seul thread.
+ */
+class Guard(
+    private val zone: ZoneId,
+    var settings: Settings,
+    today: DayStats,
+    pause: Pause? = null,
+) {
+    var today: DayStats = today
+        private set
+    var pause: Pause? = pause
+        private set
+
+    private var pkg: String? = null
+    private var app: TargetApp? = null
+    private var screen = Screen(Surface.OTHER)
+
+    /** Le dernier endroit parlant était une conversation. */
+    private var fromMessages = false
+
+    /** Jusqu'à quand l'arrivée depuis une messagerie vaut "vidéo d'un pote". */
+    private var friendLinkUntil = 0L
+    private var friend = false
+    private var afterFriend = false
+
+    private var gateOpen = false
+    private var lastScrollingAt = 0L
+    private var sessionMillis = 0L
+    private var breakUntil = 0L
+    private var last: Decision = Decision.Idle
+
+    /** L'appli au premier plan a changé. */
+    fun onForeground(now: Long, newPkg: String) {
+        if (newPkg == pkg) return
+        val wasTalking = pkg in MESSENGERS || (app != null && fromMessages)
+        pkg = newPkg
+        app = TargetApp.of(newPkg)
+        friendLinkUntil = if (app != null && wasTalking) now + FRIEND_LINK_MS else 0L
+        fromMessages = false
+        friend = false
+        afterFriend = false
+        screen = Screen(Surface.OTHER)
+        movePause(now, inside = app != null)
+    }
+
+    /** L'écran s'éteint ou se rallume sur la même appli : la vidéo d'un pote reste celle d'un pote. */
+    fun onScreenPower(now: Long, on: Boolean) = movePause(now, inside = on && app != null)
+
+    private fun movePause(now: Long, inside: Boolean) {
+        pause = pause?.takeIf { it.isActive(now) }?.let { if (inside) it.inside() else it.outside(now) }
+    }
+
+    fun onScreen(now: Long, new: Screen): Decision {
+        if (new != screen) {
+            screen = new
+            when (new.surface) {
+                Surface.MESSAGES -> {
+                    fromMessages = true
+                    friendLinkUntil = 0L
+                    friend = false
+                    afterFriend = false
+                }
+
+                Surface.REELS -> if (!friend || new.viaTab) {
+                    friend = (fromMessages && !new.viaTab) || now < friendLinkUntil
+                    if (friend) today = roll(now).copy(friendVideos = today.friendVideos + 1)
+                    fromMessages = false
+                    friendLinkUntil = 0L
+                }
+
+                // Instagram affiche parfois le fil une fraction de seconde avant d'ouvrir un lien.
+                Surface.FEED, Surface.EXPLORE -> if (now >= friendLinkUntil) {
+                    fromMessages = false
+                    friend = false
+                    afterFriend = false
+                }
+
+                Surface.OTHER -> Unit
+            }
+        }
+        return decide(now)
+    }
+
+    fun onSwipe(now: Long): Decision {
+        when (decide(now)) {
+            Decision.FriendVideo -> {
+                friend = false
+                afterFriend = true
+            }
+
+            Decision.Scrolling -> count(now, scrolls = 1)
+            Decision.Paused -> count(now, scrolls = 1, paused = true)
+            else -> Unit
+        }
+        return decide(now)
+    }
+
+    /** À appeler régulièrement tant qu'une appli surveillée est à l'écran. */
+    fun onTick(now: Long, elapsed: Long): Decision {
+        when (decide(now)) {
+            Decision.Scrolling -> {
+                if (now - lastScrollingAt > settings.breakMinutes * 60_000L) sessionMillis = 0
+                lastScrollingAt = now
+                count(now, millis = elapsed)
+                sessionMillis += elapsed
+                if (sessionMillis >= settings.sessionMinutes * 60_000L) {
+                    sessionMillis = 0
+                    breakUntil = now + settings.breakMinutes * 60_000L
+                }
+            }
+
+            Decision.Paused -> count(now, millis = elapsed, paused = true)
+            else -> Unit
+        }
+        return decide(now)
+    }
+
+    fun acceptGate(now: Long): Decision {
+        gateOpen = true
+        afterFriend = false
+        lastScrollingAt = now
+        return decide(now)
+    }
+
+    fun declineGate(now: Long) {
+        today = roll(now).copy(gatesDeclined = today.gatesDeclined + 1)
+    }
+
+    fun pauseOffer(now: Long): PauseOffer =
+        PauseOffer.of(settings, roll(now).pauses, settings.isNight(now, zone))
+
+    fun isPaused(now: Long): Boolean = pause?.isActive(now) == true
+
+    /** @return false s'il ne reste plus de pause aujourd'hui. */
+    fun startPause(now: Long, minutes: Int): Boolean {
+        val offer = pauseOffer(now)
+        if (!offer.available || minutes !in offer.durations) return false
+        pause = Pause(until = now + minutes * 60_000L)
+        today = today.copy(pauses = today.pauses + 1)
+        return true
+    }
+
+    fun stopPause() {
+        pause = null
+    }
+
+    /** Statistiques du jour, remises à zéro si la journée a changé. */
+    fun roll(now: Long): DayStats {
+        val day = Day.of(now, zone)
+        if (day != today.day) today = DayStats(day)
+        return today
+    }
+
+    private fun count(now: Long, scrolls: Int = 0, millis: Long = 0, paused: Boolean = false) {
+        today = today.add(app ?: return, scrolls, millis, paused, night = settings.inNightHours(now, zone))
+    }
+
+    private fun decide(now: Long): Decision {
+        roll(now)
+        val d = evaluate(now)
+        if (d is Decision.Gate && last !is Decision.Gate) today = today.copy(gatesShown = today.gatesShown + 1)
+        if (d is Decision.Blocked && last !is Decision.Blocked) today = today.copy(blocks = today.blocks + 1)
+        last = d
+        return d
+    }
+
+    private fun evaluate(now: Long): Decision {
+        val app = app ?: return Decision.Idle
+        if (!settings.watches(app, screen.surface)) return Decision.Idle
+        if (isPaused(now)) return Decision.Paused
+        if (friend) return Decision.FriendVideo
+
+        blockReason(now)?.let { (reason, until) -> return Decision.Blocked(reason, until, afterFriend) }
+
+        if (gateOpen && now - lastScrollingAt > GATE_MEMORY_MS) gateOpen = false
+        if (afterFriend || (!gateOpen && settings.gateSeconds > 0)) {
+            return Decision.Gate(settings.gateSeconds, afterFriend)
+        }
+        return Decision.Scrolling
+    }
+
+    private fun blockReason(now: Long): Pair<BlockReason, Long>? = when {
+        settings.isNight(now, zone) -> BlockReason.NIGHT to settings.nightEndsAt(now, zone)
+        today.quotaScrolls >= settings.scrollsPerDay -> BlockReason.SCROLLS to Day.nextStart(now, zone)
+        today.quotaMillis >= settings.minutesPerDay * 60_000L -> BlockReason.MINUTES to Day.nextStart(now, zone)
+        now < breakUntil -> BlockReason.BREAK to breakUntil
+        else -> null
+    }
+
+    companion object {
+        /** Après l'attente, tu peux aller répondre à un message et revenir sans la refaire. */
+        const val GATE_MEMORY_MS = 3 * 60_000L
+        const val FRIEND_LINK_MS = 8_000L
+
+        /** Un lien ouvert depuis ces applis compte comme une vidéo de pote. */
+        val MESSENGERS = setOf(
+            "com.whatsapp", "com.whatsapp.w4b", "com.facebook.orca", "com.discord",
+            "org.telegram.messenger", "org.thoughtcrime.securesms", "com.snapchat.android",
+            "com.google.android.apps.messaging", "com.samsung.android.messaging", "com.beeper.android",
+        )
+    }
+}

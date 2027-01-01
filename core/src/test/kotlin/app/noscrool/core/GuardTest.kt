@@ -1,0 +1,382 @@
+package app.noscrool.core
+
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
+
+private val ZONE: ZoneId = ZoneId.of("Europe/Paris")
+private const val IG = "com.instagram.android"
+private const val TT = "com.zhiliaoapp.musically"
+private const val YT = "com.google.android.youtube"
+private const val LAUNCHER = "com.sec.android.app.launcher"
+private const val WHATSAPP = "com.whatsapp"
+
+private val REELS_TAB = Screen(Surface.REELS, viaTab = true)
+private val REELS = Screen(Surface.REELS)
+private val FEED = Screen(Surface.FEED, viaTab = true)
+private val DM = Screen(Surface.MESSAGES)
+private val OTHER = Screen(Surface.OTHER)
+
+private fun at(hour: Int, minute: Int = 0, day: Int = 15): Long =
+    LocalDateTime.of(2027, 1, day, hour, minute).atZone(ZONE).toInstant().toEpochMilli()
+
+private class Phone(settings: Settings = Settings(gateSeconds = 0), var now: Long = at(15)) {
+    val guard = Guard(ZONE, settings, DayStats(Day.of(now, ZONE)))
+
+    fun open(pkg: String) = guard.onForeground(now, pkg)
+    fun see(screen: Screen) = guard.onScreen(now, screen)
+    fun swipe(): Decision { now += 2_000; return guard.onSwipe(now) }
+    fun watch(seconds: Int): Decision {
+        var d: Decision = Decision.Idle
+        repeat(seconds) { now += 1_000; d = guard.onTick(now, 1_000) }
+        return d
+    }
+    fun wait(minutes: Int) { now += minutes * 60_000L }
+}
+
+class GuardTest {
+    @Test
+    fun `le quota de scrolls bloque puis se recharge le lendemain`() {
+        val p = Phone(Settings(gateSeconds = 0, scrollsPerDay = 3))
+        p.open(IG)
+        assertEquals(Decision.Scrolling, p.see(REELS_TAB))
+        assertEquals(Decision.Scrolling, p.swipe())
+        assertEquals(Decision.Scrolling, p.swipe())
+        val d = assertIs<Decision.Blocked>(p.swipe())
+        assertEquals(BlockReason.SCROLLS, d.reason)
+        assertEquals(at(4, day = 16), d.until)
+
+        p.swipe()
+        assertEquals(3, p.guard.today.scrolls, "un swipe sous l'écran de blocage ne compte pas")
+        assertEquals(1, p.guard.today.blocks)
+
+        p.now = at(9, day = 16)
+        assertEquals(Decision.Scrolling, p.see(REELS_TAB))
+        assertEquals(0, p.guard.today.scrolls)
+    }
+
+    @Test
+    fun `le quota est commun aux trois applis`() {
+        val p = Phone(Settings(gateSeconds = 0, scrollsPerDay = 2))
+        p.open(IG); p.see(REELS_TAB); p.swipe()
+        p.open(LAUNCHER)
+        p.open(TT); p.see(REELS_TAB); p.swipe()
+        p.open(LAUNCHER)
+        p.open(YT)
+        assertIs<Decision.Blocked>(p.see(REELS_TAB))
+    }
+
+    @Test
+    fun `les messages restent ouverts quota epuise et la nuit`() {
+        val p = Phone(Settings(gateSeconds = 0, scrollsPerDay = 1))
+        p.open(IG); p.see(REELS_TAB); p.swipe()
+        assertIs<Decision.Blocked>(p.see(FEED))
+        assertEquals(Decision.Idle, p.see(DM))
+        p.now = at(23, 30)
+        assertEquals(Decision.Idle, p.see(DM))
+        assertEquals(BlockReason.NIGHT, assertIs<Decision.Blocked>(p.see(REELS_TAB)).reason)
+    }
+
+    @Test
+    fun `la video d'un pote passe meme quota epuise mais pas la suivante`() {
+        val p = Phone(Settings(gateSeconds = 0, scrollsPerDay = 1))
+        p.open(IG); p.see(REELS_TAB); p.swipe()
+
+        p.see(DM)
+        assertEquals(Decision.FriendVideo, p.see(REELS))
+        assertEquals(Decision.FriendVideo, p.watch(40))
+        assertTrue(assertIs<Decision.Blocked>(p.swipe()).afterFriend)
+
+        p.see(DM)
+        assertEquals(Decision.FriendVideo, p.see(REELS), "la vidéo suivante envoyée par le pote passe aussi")
+        assertEquals(2, p.guard.today.friendVideos)
+        assertEquals(1, p.guard.today.scrolls)
+        assertEquals(0, p.guard.today.millis)
+    }
+
+    @Test
+    fun `depasser la video d'un pote avec du quota demande confirmation`() {
+        val p = Phone(Settings(gateSeconds = 5))
+        p.open(IG); p.see(DM); p.see(REELS)
+        assertEquals(Decision.Gate(5, afterFriend = true), p.swipe())
+        assertEquals(Decision.Scrolling, p.guard.acceptGate(p.now))
+    }
+
+    @Test
+    fun `voir le profil de l'auteur ne fait pas perdre la video du pote`() {
+        val p = Phone()
+        p.open(IG); p.see(DM); p.see(REELS); p.see(OTHER)
+        assertEquals(Decision.FriendVideo, p.see(REELS))
+        assertEquals(1, p.guard.today.friendVideos)
+    }
+
+    @Test
+    fun `verrouiller le telephone garde la video du pote`() {
+        val p = Phone(Settings(gateSeconds = 0, scrollsPerDay = 0))
+        p.open(IG); p.see(DM); p.see(REELS)
+        p.guard.onScreenPower(p.now, on = false); p.wait(5)
+        p.guard.onScreenPower(p.now, on = true)
+        assertEquals(Decision.FriendVideo, p.see(REELS))
+    }
+
+    @Test
+    fun `passer des messages a l'onglet Reels n'est pas une video de pote`() {
+        val p = Phone()
+        p.open(IG); p.see(DM)
+        assertEquals(Decision.Scrolling, p.see(REELS_TAB))
+        p.see(DM); p.see(FEED)
+        assertEquals(Decision.Scrolling, p.see(REELS))
+    }
+
+    @Test
+    fun `un lien recu sur WhatsApp passe, l'appli ouverte depuis l'accueil non`() {
+        val p = Phone()
+        p.open(WHATSAPP); p.open(TT)
+        assertEquals(Decision.FriendVideo, p.see(REELS_TAB))
+
+        p.open(WHATSAPP); p.open(IG)
+        p.see(FEED) // le fil apparaît un instant au démarrage
+        p.now += 1_500
+        assertEquals(Decision.FriendVideo, p.see(REELS))
+
+        p.open(WHATSAPP); p.open(LAUNCHER); p.open(YT)
+        assertEquals(Decision.Scrolling, p.see(REELS))
+
+        p.open(WHATSAPP); p.open(YT); p.see(OTHER)
+        p.now += 60_000
+        assertEquals(Decision.Scrolling, p.see(REELS), "trop tard, ce n'est plus le lien")
+    }
+
+    @Test
+    fun `un lien TikTok recu dans les messages Instagram passe`() {
+        val p = Phone()
+        p.open(IG); p.see(DM); p.open(TT)
+        assertEquals(Decision.FriendVideo, p.see(REELS))
+    }
+
+    @Test
+    fun `l'attente est demandee une fois puis memorisee`() {
+        val p = Phone(Settings(gateSeconds = 8))
+        p.open(IG)
+        assertEquals(Decision.Gate(8, afterFriend = false), p.see(REELS_TAB))
+        p.watch(10)
+        assertEquals(0, p.guard.today.millis, "l'attente ne mange pas le quota")
+        p.guard.acceptGate(p.now)
+        p.watch(5)
+        p.see(DM); p.wait(2)
+        assertEquals(Decision.Scrolling, p.see(REELS_TAB))
+        p.see(DM); p.wait(4)
+        assertIs<Decision.Gate>(p.see(REELS_TAB))
+        assertEquals(2, p.guard.today.gatesShown)
+    }
+
+    @Test
+    fun `une session trop longue impose une coupure`() {
+        val p = Phone(Settings(gateSeconds = 0, sessionMinutes = 10, breakMinutes = 15))
+        p.open(TT); p.see(REELS_TAB)
+        assertEquals(Decision.Scrolling, p.watch(599))
+        assertEquals(BlockReason.BREAK, assertIs<Decision.Blocked>(p.watch(1)).reason)
+        p.wait(14)
+        assertIs<Decision.Blocked>(p.see(REELS_TAB))
+        p.wait(2)
+        assertEquals(Decision.Scrolling, p.see(REELS_TAB))
+    }
+
+    @Test
+    fun `le quota de minutes bloque`() {
+        val p = Phone(Settings(gateSeconds = 0, minutesPerDay = 5))
+        p.open(IG); p.see(FEED)
+        assertEquals(Decision.Scrolling, p.watch(299))
+        assertEquals(BlockReason.MINUTES, assertIs<Decision.Blocked>(p.watch(1)).reason)
+        assertEquals(5, p.guard.today.minutes)
+    }
+
+    @Test
+    fun `une pause leve le blocage sans toucher au quota et finit seule`() {
+        val p = Phone(Settings(gateSeconds = 0, scrollsPerDay = 1))
+        p.open(IG); p.see(REELS_TAB); p.swipe()
+        assertTrue(p.guard.startPause(p.now, 5))
+        assertEquals(Decision.Paused, p.swipe())
+        assertEquals(Decision.Paused, p.watch(60))
+        assertEquals(1, p.guard.today.quotaScrolls)
+        assertEquals(2, p.guard.today.scrolls)
+        p.wait(5)
+        assertIs<Decision.Blocked>(p.see(REELS_TAB))
+    }
+
+    @Test
+    fun `quitter les applis plus de deux minutes ferme la pause`() {
+        val p = Phone()
+        p.open(LAUNCHER)
+        p.guard.startPause(p.now, 15)
+        p.wait(4)
+        assertTrue(p.guard.isPaused(p.now), "elle attend que tu arrives dans l'appli")
+        p.open(IG); p.see(REELS_TAB)
+        p.open(WHATSAPP); p.wait(1); p.open(IG)
+        assertTrue(p.guard.isPaused(p.now))
+        p.guard.onScreenPower(p.now, on = false); p.wait(3)
+        assertFalse(p.guard.isPaused(p.now))
+        p.guard.onScreenPower(p.now, on = true)
+        assertFalse(p.guard.isPaused(p.now), "revenir ne la rouvre pas")
+    }
+
+    @Test
+    fun `les pauses sont limitees et de plus en plus lentes`() {
+        val p = Phone(Settings(pausesPerDay = 3))
+        val waits = List(3) { p.guard.pauseOffer(p.now).waitSeconds.also { p.guard.startPause(p.now, 5) } }
+        assertEquals(listOf(10, 30, 60), waits)
+        assertFalse(p.guard.startPause(p.now, 5))
+        p.now = at(23)
+        assertEquals(listOf(5), p.guard.pauseOffer(p.now).durations)
+    }
+
+    @Test
+    fun `a minuit le quota ne se recharge pas`() {
+        val p = Phone(Settings(gateSeconds = 0, scrollsPerDay = 1, nightEnabled = false), now = at(23, 50))
+        p.open(TT); p.see(REELS_TAB); p.swipe()
+        p.now = at(0, 30, day = 16)
+        assertIs<Decision.Blocked>(p.see(REELS_TAB))
+        assertTrue(p.guard.today.nightMillis == 0L)
+        p.now = at(4, 1, day = 16)
+        assertEquals(Decision.Scrolling, p.see(REELS_TAB))
+    }
+
+    @Test
+    fun `une appli decochee est ignoree`() {
+        val p = Phone(Settings(gateSeconds = 0, apps = setOf(TargetApp.TIKTOK), limitFeed = false))
+        p.open(IG)
+        assertEquals(Decision.Idle, p.see(REELS_TAB))
+    }
+}
+
+class SettingsTest {
+    private val base = Settings(scrollsPerDay = 60, minutesPerDay = 30)
+
+    @Test
+    fun `plus strict tout de suite, plus souple demain`() {
+        val now = base.tightenedBy(base.copy(scrollsPerDay = 200, minutesPerDay = 15, gateSeconds = 0, apps = emptySet()))
+        assertEquals(60, now.scrollsPerDay)
+        assertEquals(15, now.minutesPerDay)
+        assertEquals(8, now.gateSeconds)
+        assertEquals(base.apps, now.apps)
+    }
+
+    @Test
+    fun `la nuit ne peut que s'allonger tout de suite`() {
+        val longer = base.copy(nightStart = 21 * 60, nightEnd = 8 * 60)
+        assertEquals(21 * 60, base.tightenedBy(longer).nightStart)
+        val shifted = base.copy(nightStart = 23 * 60 + 30, nightEnd = 9 * 60)
+        assertEquals(base.nightStart, base.tightenedBy(shifted).nightStart)
+        assertTrue(base.tightenedBy(base.copy(nightEnabled = false)).nightEnabled)
+        assertTrue(base.copy(nightEnabled = false).tightenedBy(base).nightEnabled)
+    }
+
+    @Test
+    fun `bornes de la nuit`() {
+        assertFalse(base.isNight(at(22, 29), ZONE))
+        assertTrue(base.isNight(at(22, 30), ZONE))
+        assertTrue(base.isNight(at(3), ZONE))
+        assertFalse(base.isNight(at(7), ZONE))
+        assertEquals(at(7, day = 16), base.nightEndsAt(at(23), ZONE))
+        assertEquals(at(7), base.nightEndsAt(at(2), ZONE))
+    }
+}
+
+class SwipeCounterTest {
+    private fun run(vararg events: Triple<Long, Int, Int>, pager: Boolean = true): Int {
+        val c = SwipeCounter().apply { onEnter(0) }
+        return events.count { (t, from, to) -> c.onScrollEvent(t, pager, from, to) }
+    }
+
+    @Test
+    fun `une rafale compte pour un`() {
+        assertEquals(2, run(Triple(1000, -1, -1), Triple(1050, -1, -1), Triple(1100, -1, -1), Triple(2000, -1, -1), pager = false))
+    }
+
+    @Test
+    fun `le positionnement a l'ouverture ne compte pas`() {
+        assertEquals(0, run(Triple(100, 0, 0), Triple(300, 0, 0)))
+    }
+
+    @Test
+    fun `avec des index, des swipes colles comptent chacun`() {
+        assertEquals(
+            3,
+            run(Triple(100, 0, 0), Triple(1000, 0, 1), Triple(1100, 1, 1), Triple(1200, 1, 2), Triple(1300, 2, 2), Triple(1400, 3, 3)),
+        )
+    }
+
+    @Test
+    fun `revenir au meme index ne compte pas`() {
+        assertEquals(0, run(Triple(100, 0, 0), Triple(1000, 0, 1), Triple(1200, 0, 0)))
+    }
+}
+
+class ScreenClassifierTest {
+    private fun ig(vararg ids: String, tab: String? = null) =
+        ScreenClassifier.classify(ScreenSnapshot(TargetApp.INSTAGRAM, ids = ids.toSet(), selectedIds = setOfNotNull(tab)))
+
+    private fun tt(activity: String = "com.ss.android.ugc.aweme.splash.SplashActivity", label: String? = null, pager: Boolean = true) =
+        ScreenClassifier.classify(ScreenSnapshot(TargetApp.TIKTOK, activity, selectedLabels = setOfNotNull(label), fullScreenPager = pager))
+
+    @Test
+    fun instagram() {
+        assertEquals(REELS_TAB, ig("clips_viewer_view_pager", tab = "clips_tab"))
+        assertEquals(REELS, ig("clips_viewer_view_pager", "row_thread_composer_edittext"))
+        assertEquals(DM, ig("direct_thread_header", "row_thread_composer_edittext"))
+        assertEquals(DM, ig("whatever", tab = "direct_tab"))
+        assertEquals(FEED, ig("row_feed_button_like", tab = "feed_tab"))
+        assertEquals(OTHER, ig("row_feed_button_like", "action_bar_button_back", tab = "feed_tab"))
+        assertEquals(OTHER, ig("profile_header_bio_text", tab = "profile_tab"))
+        assertEquals(OTHER, ig("reel_viewer_root"), "les stories ne sont pas du scroll infini")
+        assertEquals(Surface.EXPLORE, ig("grid_card_layout_container", tab = "search_tab").surface)
+        assertEquals(OTHER, ig("row_search_user_container", tab = "search_tab"))
+    }
+
+    @Test
+    fun youtube() {
+        fun yt(vararg ids: String) = ScreenClassifier.classify(ScreenSnapshot(TargetApp.YOUTUBE, ids = ids.toSet()))
+        assertEquals(REELS, yt("reel_recycler"))
+        assertEquals(OTHER, yt("watch_player", "results"))
+    }
+
+    @Test
+    fun tiktok() {
+        assertEquals(REELS_TAB, tt(label = "accueil"))
+        assertEquals(DM, tt(label = "boîte de réception, 3 nouvelles"))
+        assertEquals(OTHER, tt(label = "profil"))
+        assertEquals(DM, tt(activity = "com.ss.android.ugc.aweme.im.sdk.chat.ChatRoomActivity", pager = false))
+        assertEquals(REELS, tt(activity = "com.ss.android.ugc.aweme.detail.ui.DetailActivity"))
+    }
+}
+
+class HealthReportTest {
+    private val d0 = LocalDate.of(2027, 1, 1)
+    private fun day(i: Int, min: Int, night: Int = 0) = DayStats(d0.plusDays(i.toLong()), nightMillis = night * 60_000L)
+        .copy(perApp = mapOf(TargetApp.TIKTOK to AppUse(min * 3, min * 60_000L)))
+
+    @Test
+    fun `sans historique, pas d'analyse inventee`() {
+        assertEquals(Level.INFO, HealthReport.of(emptyList()).single().level)
+    }
+
+    @Test
+    fun `niveaux selon la moyenne`() {
+        fun level(min: Int) = HealthReport.of(List(7) { day(it, min) }).first().level
+        assertEquals(Level.GOOD, level(30))
+        assertEquals(Level.WATCH, level(45))
+        assertEquals(Level.HIGH, level(90))
+    }
+
+    @Test
+    fun `nuit et tendance`() {
+        val report = HealthReport.of(List(7) { day(it, 50) } + List(7) { day(7 + it, 30, if (it < 2) 12 else 0) })
+        assertTrue(report.any { it.title == "Scroll la nuit : 2 nuits sur 7" && "12 min" in it.detail })
+        assertTrue(report.any { it.title == "20 min de moins par jour" && it.level == Level.GOOD })
+    }
+}

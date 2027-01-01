@@ -1,0 +1,105 @@
+package app.noscrool.guard
+
+import android.graphics.Rect
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import app.noscrool.core.ScreenClassifier
+import app.noscrool.core.ScreenSnapshot
+import app.noscrool.core.TargetApp
+
+/**
+ * @param tabsTop haut de la barre d'onglets, pour la laisser accessible sous l'écran de blocage
+ * @param searchBottom bas de la barre de recherche, idem
+ * @param messages bouton qui mène aux messages
+ */
+class ScreenRead(
+    val snapshot: ScreenSnapshot,
+    val height: Int,
+    val tabsTop: Int?,
+    val searchBottom: Int?,
+    val messages: AccessibilityNodeInfo?,
+)
+
+object ScreenReader {
+    private const val MAX_NODES = 900
+    private val TABS = setOf(
+        "tab_bar", "feed_tab", "clips_tab", "search_tab", "direct_tab", "profile_tab", // Instagram
+        "pivot_bar", "bottom_bar_container", // YouTube
+    )
+    private val MESSAGES = setOf("direct_tab", "action_bar_inbox_button")
+
+    fun read(root: AccessibilityNodeInfo, app: TargetApp, activity: String?): ScreenRead {
+        val screen = Rect().also(root::getBoundsInScreen)
+        val ids = HashSet<String>()
+        val selectedIds = HashSet<String>()
+        val selectedLabels = HashSet<String>()
+        var pager = false
+        var tabsTop: Int? = null
+        var searchBottom: Int? = null
+        var messages: AccessibilityNodeInfo? = null
+        val box = Rect()
+
+        fun tab(top: Int) {
+            // Une vraie barre d'onglets est collée en bas.
+            if (top > screen.top + screen.height() * 3 / 4) tabsTop = minOf(tabsTop ?: top, top)
+        }
+
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.add(root)
+        var seen = 0
+        while (queue.isNotEmpty() && seen++ < MAX_NODES) {
+            val node = queue.removeFirst()
+            if (node.isVisibleToUser) {
+                val id = node.shortId()
+                node.getBoundsInScreen(box)
+                if (id != null) {
+                    ids += id
+                    if (node.isSelected) selectedIds += id
+                    if (id in TABS) tab(box.top)
+                    if (id in MESSAGES) messages = node
+                    if (id == "action_bar_search_edit_text") searchBottom = box.bottom
+                }
+                // Les libellés ne servent qu'à reconnaître les onglets de TikTok et YouTube.
+                if (app != TargetApp.INSTAGRAM) {
+                    val label = node.label()
+                    if (label != null) {
+                        if (node.isSelected) selectedLabels += label.lowercase().take(24)
+                        if (app == TargetApp.TIKTOK && ScreenClassifier.isMessagesLabel(label) &&
+                            box.top > screen.top + screen.height() * 4 / 5
+                        ) {
+                            messages = node
+                            tab(box.top)
+                        }
+                    }
+                }
+                if (!pager && node.isScrollable && isPagerClass(node.className) && box.height() >= screen.height() * 6 / 10) {
+                    pager = true
+                }
+            }
+            for (i in 0 until node.childCount) node.getChild(i)?.let(queue::add)
+        }
+
+        return ScreenRead(
+            ScreenSnapshot(app, activity, ids, selectedIds, selectedLabels, pager),
+            screen.height(), tabsTop, searchBottom, messages,
+        )
+    }
+
+    /** Le défilement vient-il du lecteur vidéo, et pas des commentaires ou d'une liste à côté ? */
+    fun isVideoPager(event: AccessibilityEvent, screenHeight: Int): Boolean {
+        val node = event.source ?: return isPagerClass(event.className)
+        if (node.shortId() in VIDEO_PAGERS) return true
+        val box = Rect().also(node::getBoundsInScreen)
+        return if (isPagerClass(node.className)) box.height() >= screenHeight * 6 / 10
+        else node.className?.contains("RecyclerView") == true && box.height() >= screenHeight * 8 / 10
+    }
+
+    private val VIDEO_PAGERS = setOf("clips_viewer_view_pager", "reel_recycler")
+
+    private fun isPagerClass(name: CharSequence?) = name?.contains("ViewPager") == true
+
+    private fun AccessibilityNodeInfo.shortId(): String? = viewIdResourceName?.substringAfter(":id/")
+
+    private fun AccessibilityNodeInfo.label(): String? =
+        (contentDescription ?: text)?.toString()?.trim()?.takeIf { it.isNotEmpty() && it.length <= 60 }
+}

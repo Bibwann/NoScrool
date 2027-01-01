@@ -1,0 +1,280 @@
+package app.noscrool.guard
+
+import android.accessibilityservice.AccessibilityService
+import android.content.BroadcastReceiver
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
+import android.os.SystemClock
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.inputmethod.InputMethodManager
+import app.noscrool.Engine
+import app.noscrool.core.Decision
+import app.noscrool.core.ScreenClassifier
+import app.noscrool.core.Surface
+import app.noscrool.core.SwipeCounter
+import app.noscrool.core.TargetApp
+import app.noscrool.ui.PauseActivity
+
+/** Regarde quelle partie de l'appli est affichée, compte les scrolls, et pose l'écran de blocage. */
+class GuardService : AccessibilityService(), VeilActions {
+    private val handler = Handler(Looper.getMainLooper())
+    private val engine by lazy { Engine.get(this) }
+    private val guard get() = engine.guard
+    private val swipes = SwipeCounter()
+    private lateinit var veil: Veil
+
+    private var pkg: String? = null
+    private var app: TargetApp? = null
+    private var activity: String? = null
+    private var surface = Surface.OTHER
+    private var read: ScreenRead? = null
+    private var screenOn = true
+
+    private var lastRead = 0L
+    private var lastTick = 0L
+    private var lastSave = 0L
+    private val knownActivities = HashMap<String, Boolean>()
+    private var keyboards = emptySet<String>()
+
+    private val tick = object : Runnable {
+        override fun run() {
+            tick()
+            handler.postDelayed(this, TICK_MS)
+        }
+    }
+    private val lateRefresh = Runnable { refresh() }
+
+    private val power = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            screenOn = intent.action != Intent.ACTION_SCREEN_OFF
+            guard.onScreenPower(now(), screenOn)
+            if (screenOn) watch() else rest()
+            engine.save()
+        }
+    }
+
+    override fun onServiceConnected() {
+        veil = Veil(this, this)
+        screenOn = getSystemService(PowerManager::class.java).isInteractive
+        registerReceiver(power, IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+        })
+        keyboards = getSystemService(InputMethodManager::class.java).inputMethodList.map { it.packageName }.toSet()
+        rootInActiveWindow?.packageName?.let { foreground(it.toString()) }
+        engine.save()
+    }
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent) {
+        val from = event.packageName?.toString() ?: return
+        when (event.eventType) {
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
+                if (from == SYSTEM_UI || from in keyboards) return
+                val target = TargetApp.of(from) != null
+                // Nos propres fenêtres de blocage ne comptent pas comme "l'appli a changé".
+                val isActivity = (target || from == packageName) && isActivity(from, event.className?.toString())
+                if (from == packageName && !isActivity) return
+                foreground(from)
+                if (isActivity) activity = event.className.toString()
+                if (target) refresh()
+            }
+
+            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> if (from == pkg) refreshSoon()
+            AccessibilityEvent.TYPE_VIEW_SCROLLED -> if (from == pkg) onScrolled(event)
+        }
+    }
+
+    private fun foreground(new: String) {
+        if (new == pkg) return
+        pkg = new
+        app = TargetApp.of(new)
+        activity = null
+        surface = Surface.OTHER
+        read = null
+        guard.onForeground(now(), new)
+        if (app != null) watch() else rest()
+        engine.save()
+    }
+
+    /** Écoute détaillée seulement dans les applis surveillées : ailleurs, on ne reçoit presque rien. */
+    private fun watch() {
+        if (app == null) return
+        engine.busy = true
+        listen(DETAILED)
+        handler.removeCallbacks(tick)
+        lastTick = SystemClock.elapsedRealtime()
+        handler.post(tick)
+    }
+
+    private fun rest() {
+        engine.busy = false
+        handler.removeCallbacks(tick)
+        handler.removeCallbacks(lateRefresh)
+        veil.hide()
+        listen(AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)
+    }
+
+    private fun listen(types: Int) {
+        val info = serviceInfo ?: return
+        if (info.eventTypes == types) return
+        info.eventTypes = types
+        serviceInfo = info
+    }
+
+    private fun refreshSoon() {
+        val wait = lastRead + READ_GAP_MS - SystemClock.elapsedRealtime()
+        if (wait <= 0) refresh()
+        else if (!handler.hasCallbacks(lateRefresh)) handler.postDelayed(lateRefresh, wait)
+    }
+
+    private fun refresh() {
+        handler.removeCallbacks(lateRefresh)
+        if (!screenOn) return
+        val root = rootInActiveWindow ?: return
+        val current = root.packageName?.toString() ?: return
+        // Volet de notifications, clavier... : on garde l'état en cours.
+        if (current == SYSTEM_UI || current in keyboards || current == packageName) return
+        foreground(current)
+        val app = app ?: return
+        lastRead = SystemClock.elapsedRealtime()
+
+        val read = ScreenReader.read(root, app, activity).also { read = it }
+        val screen = ScreenClassifier.classify(read.snapshot)
+        val now = now()
+        if (screen.surface != surface) {
+            surface = screen.surface
+            swipes.onEnter(SystemClock.uptimeMillis())
+        }
+        val decision = guard.onScreen(now, screen)
+        Diagnostic.record(now, read.snapshot, screen, decision)
+        render(decision)
+    }
+
+    private fun onScrolled(event: AccessibilityEvent) {
+        if (!surface.scrolls || veil.isVisible) return
+        // Les carrousels et les stories défilent à l'horizontale.
+        if (event.scrollDeltaX != 0 && event.scrollDeltaY == 0) return
+        val video = surface == Surface.REELS
+        if (video && !ScreenReader.isVideoPager(event, read?.height ?: return)) return
+        if (swipes.onScrollEvent(event.eventTime, video, event.fromIndex, event.toIndex)) render(guard.onSwipe(now()))
+    }
+
+    private fun tick() {
+        val elapsed = SystemClock.elapsedRealtime().let { t -> (t - lastTick).also { lastTick = t } }
+        engine.refresh()
+        refresh()
+        val current = rootInActiveWindow?.packageName?.toString()
+        if (app == null || current != pkg) return
+        render(guard.onTick(now(), elapsed.coerceAtMost(2 * TICK_MS)))
+        if (SystemClock.elapsedRealtime() - lastSave > SAVE_EVERY_MS) {
+            lastSave = SystemClock.elapsedRealtime()
+            engine.save()
+        }
+    }
+
+    private fun render(decision: Decision) {
+        val app = app
+        if (app == null || (decision !is Decision.Gate && decision !is Decision.Blocked)) return veil.hide()
+        val today = guard.today
+        val settings = guard.settings
+        val info = VeilInfo(
+            app,
+            scrollsLeft = (settings.scrollsPerDay - today.quotaScrolls).coerceAtLeast(0),
+            minutesLeft = (settings.minutesPerDay - (today.quotaMillis / 60_000).toInt()).coerceAtLeast(0),
+            pausesLeft = guard.pauseOffer(now()).left,
+        )
+        val read = read
+        val height = read?.height?.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
+        val top = if (surface == Surface.EXPLORE) read?.searchBottom ?: 0 else 0
+        veil.show(decision, info, top, (read?.tabsTop ?: height) - top)
+    }
+
+    // --- Boutons de l'écran de blocage
+
+    override fun acceptGate() = render(guard.acceptGate(now()))
+
+    override fun declineGate() {
+        guard.declineGate(now())
+        leave()
+    }
+
+    override fun leave() {
+        veil.hide()
+        performGlobalAction(GLOBAL_ACTION_HOME)
+    }
+
+    override fun goBack() {
+        veil.hide()
+        performGlobalAction(GLOBAL_ACTION_BACK)
+    }
+
+    override fun goToMessages() {
+        if (read?.messages?.click() == true) return
+        // Lecteur ouvert en plein écran : pas d'onglet à toucher.
+        if (app == TargetApp.INSTAGRAM && open(Intent(Intent.ACTION_VIEW, Uri.parse(INSTAGRAM_INBOX)).setPackage(pkg))) return
+        goBack()
+    }
+
+    override fun askPause() {
+        open(Intent(this, PauseActivity::class.java).putExtra(PauseActivity.RETURN_TO, pkg))
+    }
+
+    private fun open(intent: Intent): Boolean =
+        runCatching { startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+
+    private fun AccessibilityNodeInfo.click(): Boolean {
+        var node: AccessibilityNodeInfo? = this
+        while (node != null && !node.isClickable) node = node.parent
+        return node?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+    }
+
+    /** Les menus et boîtes de dialogue envoient le même évènement qu'une activité. */
+    private fun isActivity(pkg: String, name: String?): Boolean = name != null && knownActivities.getOrPut("$pkg/$name") {
+        try {
+            packageManager.getActivityInfo(ComponentName(pkg, name), 0)
+            true
+        } catch (_: PackageManager.NameNotFoundException) {
+            false
+        }
+    }
+
+    override fun onInterrupt() = Unit
+
+    override fun onDestroy() {
+        runCatching { unregisterReceiver(power) }
+        handler.removeCallbacksAndMessages(null)
+        if (::veil.isInitialized) veil.hide()
+        engine.busy = false
+        engine.save()
+        super.onDestroy()
+    }
+
+    private fun now() = System.currentTimeMillis()
+
+    companion object {
+        private const val TICK_MS = 1_000L
+        private const val READ_GAP_MS = 500L
+        private const val SAVE_EVERY_MS = 10_000L
+        private const val SYSTEM_UI = "com.android.systemui"
+        private const val INSTAGRAM_INBOX = "https://www.instagram.com/direct/inbox/"
+        private const val DETAILED = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
+            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED or
+            AccessibilityEvent.TYPE_VIEW_SCROLLED
+
+        fun isEnabled(context: Context): Boolean {
+            val enabled = android.provider.Settings.Secure.getString(
+                context.contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+            ).orEmpty()
+            val me = ComponentName(context, GuardService::class.java)
+            return enabled.split(':').any { ComponentName.unflattenFromString(it) == me }
+        }
+    }
+}

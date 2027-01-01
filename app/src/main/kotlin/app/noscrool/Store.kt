@@ -1,0 +1,129 @@
+package app.noscrool
+
+import android.content.Context
+import android.content.SharedPreferences
+import app.noscrool.core.AppUse
+import app.noscrool.core.DayStats
+import app.noscrool.core.Pause
+import app.noscrool.core.Settings
+import app.noscrool.core.TargetApp
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.LocalDate
+
+/** Tout est gardé sur le téléphone : réglages, et un compteur par jour. */
+class Store(context: Context) {
+    private val prefs: SharedPreferences = context.getSharedPreferences("noscrool", Context.MODE_PRIVATE)
+
+    var settings: Settings
+        get() = read("settings")?.let(::settingsOf) ?: Settings()
+        set(value) = write("settings", value.json())
+
+    /** Réglages plus souples demandés, et le jour où ils s'appliquent. */
+    var pending: Pair<Settings, LocalDate>?
+        get() = read("pending")?.let { settingsOf(it) to LocalDate.ofEpochDay(it.getLong("day")) }
+        set(value) = write("pending", value?.let { (s, day) -> s.json().put("day", day.toEpochDay()) })
+
+    /** Le jour d'installation, les réglages sont libres. */
+    fun firstDay(today: LocalDate): LocalDate {
+        if (!prefs.contains("firstDay")) prefs.edit().putLong("firstDay", today.toEpochDay()).apply()
+        return LocalDate.ofEpochDay(prefs.getLong("firstDay", today.toEpochDay()))
+    }
+
+    var pause: Pause?
+        get() = read("pause")?.let { Pause(it.getLong("until"), it.getBoolean("entered"), it.getLong("leftAt")) }
+        set(value) = write(
+            "pause",
+            value?.let { JSONObject().put("until", it.until).put("entered", it.entered).put("leftAt", it.leftAt) },
+        )
+
+    fun day(day: LocalDate): DayStats? = read(dayKey(day))?.let { statsOf(day, it) }
+
+    fun save(stats: DayStats) {
+        write(dayKey(stats.day), stats.json())
+        prefs.edit().remove(dayKey(stats.day.minusDays(KEEP_DAYS))).apply()
+    }
+
+    /** Jours terminés où l'appli tournait, du plus ancien au plus récent. Le jour d'installation est incomplet. */
+    fun history(today: LocalDate, days: Long = 14): List<DayStats> {
+        val first = firstDay(today)
+        return (days downTo 1).map { today.minusDays(it) }.filter { it > first }.mapNotNull(::day)
+    }
+
+    private fun dayKey(day: LocalDate) = "day:${day.toEpochDay()}"
+
+    private fun read(key: String): JSONObject? =
+        prefs.getString(key, null)?.let { runCatching { JSONObject(it) }.getOrNull() }
+
+    private fun write(key: String, value: JSONObject?) {
+        prefs.edit().apply { if (value == null) remove(key) else putString(key, value.toString()) }.apply()
+    }
+
+    private companion object {
+        const val KEEP_DAYS = 90L
+
+        fun Settings.json(): JSONObject = JSONObject()
+            .put("scrollsPerDay", scrollsPerDay)
+            .put("minutesPerDay", minutesPerDay)
+            .put("sessionMinutes", sessionMinutes)
+            .put("breakMinutes", breakMinutes)
+            .put("gateSeconds", gateSeconds)
+            .put("nightEnabled", nightEnabled)
+            .put("nightStart", nightStart)
+            .put("nightEnd", nightEnd)
+            .put("pausesPerDay", pausesPerDay)
+            .put("apps", JSONArray(apps.map { it.name }))
+            .put("limitFeed", limitFeed)
+            .put("limitExplore", limitExplore)
+
+        fun settingsOf(j: JSONObject): Settings {
+            val d = Settings()
+            return Settings(
+                scrollsPerDay = j.optInt("scrollsPerDay", d.scrollsPerDay),
+                minutesPerDay = j.optInt("minutesPerDay", d.minutesPerDay),
+                sessionMinutes = j.optInt("sessionMinutes", d.sessionMinutes),
+                breakMinutes = j.optInt("breakMinutes", d.breakMinutes),
+                gateSeconds = j.optInt("gateSeconds", d.gateSeconds),
+                nightEnabled = j.optBoolean("nightEnabled", d.nightEnabled),
+                nightStart = j.optInt("nightStart", d.nightStart),
+                nightEnd = j.optInt("nightEnd", d.nightEnd),
+                pausesPerDay = j.optInt("pausesPerDay", d.pausesPerDay),
+                apps = j.optJSONArray("apps")?.let { a ->
+                    TargetApp.entries.filter { app -> (0 until a.length()).any { a.getString(it) == app.name } }.toSet()
+                } ?: d.apps,
+                limitFeed = j.optBoolean("limitFeed", d.limitFeed),
+                limitExplore = j.optBoolean("limitExplore", d.limitExplore),
+            )
+        }
+
+        fun DayStats.json(): JSONObject = JSONObject()
+            .put("apps", JSONObject().also { o ->
+                perApp.forEach { (app, use) -> o.put(app.name, JSONArray(listOf(use.scrolls, use.millis))) }
+            })
+            .put("pausedScrolls", pausedScrolls)
+            .put("pausedMillis", pausedMillis)
+            .put("nightMillis", nightMillis)
+            .put("friendVideos", friendVideos)
+            .put("gatesShown", gatesShown)
+            .put("gatesDeclined", gatesDeclined)
+            .put("blocks", blocks)
+            .put("pauses", pauses)
+
+        fun statsOf(day: LocalDate, j: JSONObject): DayStats = DayStats(
+            day = day,
+            perApp = j.optJSONObject("apps")?.let { o ->
+                TargetApp.entries.mapNotNull { app ->
+                    o.optJSONArray(app.name)?.let { app to AppUse(it.getInt(0), it.getLong(1)) }
+                }.toMap()
+            }.orEmpty(),
+            pausedScrolls = j.optInt("pausedScrolls"),
+            pausedMillis = j.optLong("pausedMillis"),
+            nightMillis = j.optLong("nightMillis"),
+            friendVideos = j.optInt("friendVideos"),
+            gatesShown = j.optInt("gatesShown"),
+            gatesDeclined = j.optInt("gatesDeclined"),
+            blocks = j.optInt("blocks"),
+            pauses = j.optInt("pauses"),
+        )
+    }
+}

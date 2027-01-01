@@ -1,0 +1,67 @@
+name: Publier l'appli
+
+# Chaque push sur main teste, signe et publie l'appli. Les téléphones la récupèrent tout seuls.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md"]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Tester
+        run: ./gradlew :core:test :app:testDebugUnitTest
+
+      - name: Préparer la clé de signature
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::Ajoute les secrets KEYSTORE_BASE64 et KEYSTORE_PASSWORD (voir README)."
+            exit 1
+          fi
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/noscrool.p12"
+
+      - name: Compiler et signer
+        env:
+          NOSCROOL_KEYSTORE: ${{ runner.temp }}/noscrool.p12
+          NOSCROOL_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          # 1 est réservé aux versions compilées à la main.
+          BUILD=$((GITHUB_RUN_NUMBER + 1))
+          echo "BUILD=$BUILD" >> "$GITHUB_ENV"
+          ./gradlew :app:assembleRelease -Pnoscrool.build="$BUILD" -Pnoscrool.repo="$GITHUB_REPOSITORY"
+
+      - name: Publier
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v1.$BUILD"
+          cp app/build/outputs/apk/release/app-release.apk NoScrool.apk
+          jq -n \
+            --argjson build "$BUILD" \
+            --arg name "1.$BUILD" \
+            --arg apk "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/NoScrool.apk" \
+            --arg sha256 "$(sha256sum NoScrool.apk | cut -d' ' -f1)" \
+            '{build: $build, name: $name, apk: $apk, sha256: $sha256}' > update.json
+          gh release create "$TAG" NoScrool.apk update.json --target "$GITHUB_SHA" --title "NoScrool 1.$BUILD" --generate-notes --latest

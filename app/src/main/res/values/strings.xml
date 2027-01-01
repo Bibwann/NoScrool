@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">NoScrool</string>
+    <string name="service_description">Reconnaît l\'écran affiché dans Instagram, TikTok et YouTube pour compter et bloquer le scroll. N\'enregistre que des compteurs, jamais le contenu de tes messages, et rien ne quitte ton téléphone.</string>
+</resources>
