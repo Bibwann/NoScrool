@@ -42,7 +42,7 @@ class InstallReceiver : BroadcastReceiver() {
             1,
             Notification.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_status)
-                .setContentTitle("Mise à jour de NoScrool prête")
+                .setContentTitle("Mise à jour de Scrouleau prête")
                 .setContentText("Touche pour l'installer.")
                 .setContentIntent(
                     PendingIntent.getActivity(context, 0, ask, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE),

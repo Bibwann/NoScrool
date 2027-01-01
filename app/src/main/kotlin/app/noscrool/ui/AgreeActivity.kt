@@ -15,7 +15,7 @@ class AgreeActivity : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         val words = column(24).apply {
-            add(title("Ce que NoScrool regarde", 36f, R.color.on_wall))
+            add(title("Ce que Scrouleau regarde", 36f, R.color.on_wall))
             add(say("Il utilise le service d'accessibilité d'Android pour voir :"), top = 10)
             seen().forEach { add(say("•  $it"), top = 6) }
             add(say("Ça sert à compter tes scrolls et à poser l'écran de blocage. Il garde des compteurs par jour, sur ton téléphone. Tes messages et tes écrans ne sont ni enregistrés, ni envoyés, ni partagés."), top = 12)
@@ -47,7 +47,7 @@ class AgreeActivity : Activity() {
     private fun seen() = listOfNotNull(
         "quel écran est ouvert dans Instagram, TikTok et YouTube, et quand tu fais défiler",
         "l'adresse affichée dans ton navigateur, pour y reconnaître ces trois sites",
-        if (Edition.GUARDS_SETTINGS) "dans les réglages d'Android, si la page ouverte sert à éteindre NoScrool" else null,
+        if (Edition.GUARDS_SETTINGS) "dans les réglages d'Android, si la page ouverte sert à éteindre Scrouleau" else null,
     )
 
     private fun say(value: String) = text(value, 17f, R.color.on_wall)

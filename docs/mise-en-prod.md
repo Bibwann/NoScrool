@@ -7,7 +7,7 @@ Il y a deux versions de l'appli, avec le même identifiant `app.noscrool`.
 | | Version directe | Version Play Store |
 | --- | --- | --- |
 | Pour qui | toi et tes potes | tout le monde |
-| Installation | `NoScrool.apk` depuis GitHub | Play Store |
+| Installation | `Scrouleau.apk` depuis GitHub | Play Store |
 | Mises à jour | l'appli les installe elle-même | le Play Store |
 | Accès à internet | oui, GitHub seulement | non |
 | Arrêt pénible | dans l'appli et dans les réglages d'Android | dans l'appli seulement |
@@ -17,8 +17,8 @@ Les différences viennent des règles de Google, pas d'un choix : voir [Ce que G
 ## Route 1 : toi et tes potes
 
 - [x] Mettre le code sur la branche `main`.
-- [ ] Ajouter les deux secrets de signature au dépôt (voir [README](../README.md#mises-à-jour-automatiques)).
-- [ ] Lancer « Publier l'appli » dans l'onglet Actions, sur la branche `main` : ça crée la première version publique.
+- [x] Ajouter les deux secrets de signature au dépôt (voir [README](../README.md#mises-à-jour-automatiques)).
+- [x] Lancer « Publier l'appli » dans l'onglet Actions, sur la branche `main` : ça crée la première version publique.
 - [ ] Garder la clé et son mot de passe en deux endroits. Sans elle, plus de mise à jour possible.
 - [ ] Déclarer l'appli à Google avant que la vérification arrive en France.
 
@@ -30,7 +30,7 @@ Pour un usage entre potes, le compte à [distribution limitée](https://develope
 
 ### Avant d'ouvrir le compte
 
-- [ ] **Choisir un autre nom.** Une appli « NoScroll: Block Reels & Shorts » existe déjà sur le Play Store avec plus d'un million d'installations. Un nom presque identique, pour la même chose, expose à un refus ou à une réclamation. Piste qui colle aux dessins : « Fin du rouleau ». Vérifie-le sur le Play Store et sur les bases de marques [INPI](https://data.inpi.fr) et [EUIPO](https://euipo.europa.eu/eSearch/). Le nom se change dans `app/src/main/res/values/strings.xml`.
+- [ ] **Vérifier le nom.** « NoScroll: Block Reels & Shorts » existe déjà sur le Play Store avec plus d'un million d'installations, d'où le changement pour « Scrouleau ». Une recherche sur le web n'a rien trouvé sous ce nom. Reste à regarder sur le Play Store et sur les bases de marques [INPI](https://data.inpi.fr) et [EUIPO](https://euipo.europa.eu/eSearch/).
 - [ ] **Créer une adresse mail dédiée.** Google l'affiche publiquement sur la fiche.
 - [ ] **Tester sur de vrais téléphones** avec les vraies applis Instagram, TikTok et YouTube. Ça n'a été fait que sur de fausses applis.
 

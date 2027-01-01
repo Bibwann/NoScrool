@@ -1,6 +1,12 @@
 # Licences
 
-NoScrool utilise le travail d'autres personnes. Merci à elles.
+## Scrouleau
+
+Copyright 2026-2027 Bibwann. Logiciel libre : le code, les textes et les dessins sont sous licence publique générale GNU, version 3 (GPL-3.0). Tu peux les utiliser, les étudier, les modifier et les redistribuer, à condition de garder la même licence et de donner le code source. Sans aucune garantie. Le code est sur [la page du projet](https://github.com/bibwann/NoScrool).
+
+## Les autres
+
+Scrouleau utilise le travail d'autres personnes. Merci à elles.
 
 ## Gasoek One
 

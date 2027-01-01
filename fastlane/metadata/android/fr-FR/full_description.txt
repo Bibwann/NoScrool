@@ -1,4 +1,4 @@
-Tu ouvres Instagram pour répondre à un message, et tu ressors vingt minutes plus tard. NoScrool coupe cette partie-là, et laisse le reste.
+Tu ouvres Instagram pour répondre à un message, et tu ressors vingt minutes plus tard. Scrouleau coupe cette partie-là, et laisse le reste.
 
 CE QUI EST LIMITÉ
 • Les Reels, le fil d'accueil et Explorer dans Instagram
@@ -23,6 +23,6 @@ TES DONNÉES
 Pas de compte, pas de pub, pas d'accès à internet. Tes compteurs restent sur ton téléphone.
 
 ACCESSIBILITÉ
-NoScrool utilise le service d'accessibilité d'Android pour reconnaître l'écran ouvert dans Instagram, TikTok et YouTube, lire l'adresse affichée par ton navigateur, compter les défilements et poser l'écran de blocage. Il te demande ton accord avant. Le contenu de tes messages et de tes écrans n'est ni enregistré, ni envoyé, ni partagé.
+Scrouleau utilise le service d'accessibilité d'Android pour reconnaître l'écran ouvert dans Instagram, TikTok et YouTube, lire l'adresse affichée par ton navigateur, compter les défilements et poser l'écran de blocage. Il te demande ton accord avant. Le contenu de tes messages et de tes écrans n'est ni enregistré, ni envoyé, ni partagé.
 
-NoScrool n'est pas un dispositif médical et ne diagnostique, ne traite, ne guérit et ne prévient aucune maladie. Il n'est lié ni à Instagram, ni à TikTok, ni à YouTube.
+Scrouleau n'est pas un dispositif médical et ne diagnostique, ne traite, ne guérit et ne prévient aucune maladie. Il n'est lié ni à Instagram, ni à TikTok, ni à YouTube.

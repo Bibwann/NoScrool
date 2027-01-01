@@ -5,6 +5,7 @@ import android.app.TimePickerDialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.net.Uri
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
@@ -116,7 +117,7 @@ fun MainActivity.settingsPage(engine: Engine): Sheet = Sheet(this).apply {
     }
 
     perforation()
-    add(heading("Éteindre NoScrool", R.drawable.st_prise), top = 22)
+    add(heading("Éteindre Scrouleau", R.drawable.st_prise), top = 22)
     add(toggle("Rendre l'arrêt pénible", s.lock) { change(s.copy(lock = it)) }, top = 6)
     add(
         text(
@@ -142,7 +143,7 @@ fun MainActivity.settingsPage(engine: Engine): Sheet = Sheet(this).apply {
     add(heading("À propos", R.drawable.st_patte), top = 22)
     val about = add(
         text(
-            "Version ${BuildConfig.VERSION_NAME}. NoScrool n'est lié ni à Instagram, ni à TikTok, ni à YouTube. Ce n'est pas un dispositif médical.",
+            "Version ${BuildConfig.VERSION_NAME}. Scrouleau est un logiciel libre, gratuit et sans pub. Il n'est lié ni à Instagram, ni à TikTok, ni à YouTube. Ce n'est pas un dispositif médical.",
             17f,
         ),
         top = 6,
@@ -151,6 +152,10 @@ fun MainActivity.settingsPage(engine: Engine): Sheet = Sheet(this).apply {
     LegalActivity.Page.entries.forEachIndexed { i, page ->
         add(link(page.label) { startActivity(LegalActivity.open(context, page)) }, top = if (i == 0) 6 else 0, width = LinearLayout.LayoutParams.WRAP_CONTENT)
     }
+    add(
+        link("Code source") { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/${BuildConfig.REPO}"))) },
+        width = LinearLayout.LayoutParams.WRAP_CONTENT,
+    )
 }
 
 private fun Activity.bigText() = resources.configuration.fontScale > 1.15f
@@ -216,7 +221,7 @@ private fun MainActivity.diagnostic(): View = column().apply {
         add(
             button("Copier le résultat", true) {
                 getSystemService(ClipboardManager::class.java)
-                    .setPrimaryClip(ClipData.newPlainText("Diagnostic NoScrool", Diagnostic.report()))
+                    .setPrimaryClip(ClipData.newPlainText("Diagnostic Scrouleau", Diagnostic.report()))
                 Toast.makeText(context, "Copié.", Toast.LENGTH_LONG).show()
             },
             top = 10,

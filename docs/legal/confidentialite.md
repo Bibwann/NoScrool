@@ -2,15 +2,15 @@
 
 En vigueur depuis le 1er janvier 2027.
 
-NoScrool ne collecte aucune donnée personnelle. Il n'y a ni compte, ni publicité, ni statistiques d'usage, ni serveur. Ce que l'appli note reste sur ton téléphone, et l'éditeur n'y a pas accès.
+Scrouleau ne collecte aucune donnée personnelle. Il n'y a ni compte, ni publicité, ni statistiques d'usage, ni serveur. Ce que l'appli note reste sur ton téléphone, et l'éditeur n'y a pas accès.
 
 ## Ce que l'appli lit à l'écran
 
-NoScrool utilise le service d'accessibilité d'Android, après ton accord, pour :
+Scrouleau utilise le service d'accessibilité d'Android, après ton accord, pour :
 
 - reconnaître l'écran ouvert dans Instagram, TikTok et YouTube (identifiants techniques et nom des onglets) et compter les défilements
 - lire l'adresse affichée par ton navigateur, pour y reconnaître ces trois sites ; les autres adresses sont oubliées aussitôt
-- dans la version directe seulement, vérifier si la page ouverte dans les réglages d'Android sert à éteindre ou désinstaller NoScrool
+- dans la version directe seulement, vérifier si la page ouverte dans les réglages d'Android sert à éteindre ou désinstaller Scrouleau
 
 Le contenu de tes messages, de tes vidéos et des pages web n'est ni enregistré, ni envoyé, ni partagé.
 
@@ -38,11 +38,11 @@ Tu peux retirer chaque droit à tout moment dans les réglages d'Android.
 
 La version du Play Store n'a pas accès à internet.
 
-La version directe demande à GitHub, deux fois par jour, s'il existe une nouvelle version. Comme pour toute visite d'un site, GitHub reçoit alors ton adresse IP. Il la traite selon sa propre [politique de confidentialité](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement). L'éditeur de NoScrool ne la reçoit pas.
+La version directe demande à GitHub, deux fois par jour, s'il existe une nouvelle version. Comme pour toute visite d'un site, GitHub reçoit alors ton adresse IP. Il la traite selon sa propre [politique de confidentialité](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement). L'éditeur de Scrouleau ne la reçoit pas.
 
 ## Tes droits
 
-Tes données sont sur ton téléphone et nulle part ailleurs : tu les vois dans l'appli, et désinstaller NoScrool les efface toutes. L'éditeur ne peut ni les consulter, ni les corriger, ni les supprimer à ta place, puisqu'il ne les a pas.
+Tes données sont sur ton téléphone et nulle part ailleurs : tu les vois dans l'appli, et désinstaller Scrouleau les efface toutes. L'éditeur ne peut ni les consulter, ni les corriger, ni les supprimer à ta place, puisqu'il ne les a pas.
 
 Une question ? Écris sur [la page du projet](https://github.com/bibwann/NoScrool/issues). Cette page est publique : n'y mets rien de personnel. Tu peux aussi t'adresser à la [CNIL](https://www.cnil.fr).
 

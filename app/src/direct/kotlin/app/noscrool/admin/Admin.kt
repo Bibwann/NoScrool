@@ -61,7 +61,7 @@ fun adminPanel(activity: Activity, engine: Engine, render: () -> Unit): View = a
     action("Quitter le mode admin") { engine.store.adminUntil = 0 }
 }
 
-/** Ce que NoScrool croit voir, écrit en bas de l'écran. */
+/** Ce que Scrouleau croit voir, écrit en bas de l'écran. */
 @SuppressLint("StaticFieldLeak") // vidé dès que le blocage s'arrête
 object Trace {
     private var view: TextView? = null
@@ -92,6 +92,6 @@ object Trace {
         PixelFormat.TRANSLUCENT,
     ).apply {
         gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-        title = "NoScrool, admin"
+        title = "Scrouleau, admin"
     }
 }

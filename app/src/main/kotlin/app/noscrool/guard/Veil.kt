@@ -154,7 +154,7 @@ class Veil(private val service: AccessibilityService, private val actions: VeilA
     ).apply {
         gravity = Gravity.TOP or Gravity.START
         layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-        title = "NoScrool"
+        title = "Scrouleau"
     }
 
     companion object {
@@ -177,8 +177,8 @@ class Veil(private val service: AccessibilityService, private val actions: VeilA
         /** Par-dessus la page d'Android qui éteint ou désinstalle l'appli. */
         fun offSwitch(c: Context, actions: VeilActions): View {
             val words = c.column(24)
-            words.say("Tu veux éteindre NoScrool ?", "Tu as demandé que ce soit pénible. Une pause suffit souvent, et elle s'arrête toute seule.")
-            words.add(c.button("Laisser NoScrool allumé", true, wall = true) { actions.leave() }, top = 22)
+            words.say("Tu veux éteindre Scrouleau ?", "Tu as demandé que ce soit pénible. Une pause suffit souvent, et elle s'arrête toute seule.")
+            words.add(c.button("Laisser Scrouleau allumé", true, wall = true) { actions.leave() }, top = 22)
             words.add(c.button("Faire une pause", false, wall = true) { actions.askPause() }, top = 10)
             words.add(c.link("L'éteindre quand même", wall = true) { actions.turnOff() }, top = 4, width = WRAP_CONTENT).center()
             return c.poster(R.drawable.cat_back, words).apply { isClickable = true }

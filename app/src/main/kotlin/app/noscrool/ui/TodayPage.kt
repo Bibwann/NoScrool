@@ -81,13 +81,13 @@ fun Activity.todayPage(engine: Engine): Sheet = Sheet(this).apply {
 /** Coché dans les réglages mais pas en marche. Juste après un démarrage, Android met quelques secondes. */
 private fun Activity.crashed(sheet: Sheet) = with(sheet) {
     add(title("Le blocage ne répond pas", 30f))
-    add(text("Il redémarre tout seul après une mise à jour. Si ce message reste, décoche puis recoche NoScrool dans Accessibilité.", 17f), top = 8)
+    add(text("Il redémarre tout seul après une mise à jour. Si ce message reste, décoche puis recoche Scrouleau dans Accessibilité.", 17f), top = 8)
     add(button("Ouvrir Accessibilité", true) { openAccessibility() }, top = 16)
 }
 
 private fun Activity.setup(sheet: Sheet) = with(sheet) {
     add(title("Le blocage est éteint", 30f))
-    add(text("Dans Accessibilité, ouvre NoScrool (parfois rangé dans « Applis installées ») et active-le.", 17f), top = 8)
+    add(text("Dans Accessibilité, ouvre Scrouleau (parfois rangé dans « Applis installées ») et active-le.", 17f), top = 8)
     add(button("Ouvrir Accessibilité", true) { openAccessibility() }, top = 16)
     add(
         text(

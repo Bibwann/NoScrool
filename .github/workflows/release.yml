@@ -57,14 +57,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="v1.$BUILD"
-          cp app/build/outputs/apk/direct/release/app-direct-release.apk NoScrool.apk
+          cp app/build/outputs/apk/direct/release/app-direct-release.apk Scrouleau.apk
           jq -n \
             --argjson build "$BUILD" \
             --arg name "1.$BUILD" \
-            --arg apk "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/NoScrool.apk" \
-            --arg sha256 "$(sha256sum NoScrool.apk | cut -d' ' -f1)" \
+            --arg apk "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/Scrouleau.apk" \
+            --arg sha256 "$(sha256sum Scrouleau.apk | cut -d' ' -f1)" \
             '{build: $build, name: $name, apk: $apk, sha256: $sha256}' > update.json
-          gh release create "$TAG" NoScrool.apk update.json --target "$GITHUB_SHA" --title "NoScrool 1.$BUILD" --generate-notes --latest
+          gh release create "$TAG" Scrouleau.apk update.json --target "$GITHUB_SHA" --title "Scrouleau 1.$BUILD" --generate-notes --latest
 
       # À envoyer à la main dans la Play Console.
       - uses: actions/upload-artifact@v4

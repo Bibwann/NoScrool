@@ -53,7 +53,7 @@ class WatchJob : JobService() {
                 NOTE,
                 Notification.Builder(context, CHANNEL)
                     .setSmallIcon(R.drawable.ic_status)
-                    .setContentTitle(if (chosen) "On rallume NoScrool ?" else "NoScrool est éteint")
+                    .setContentTitle(if (chosen) "On rallume Scrouleau ?" else "Scrouleau est éteint")
                     .setContentText(if (chosen) "Tu l’as éteint. Touche pour le rallumer." else "Le scroll n’est plus bloqué. Touche pour le rallumer.")
                     .setContentIntent(
                         PendingIntent.getActivity(

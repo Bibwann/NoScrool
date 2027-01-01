@@ -154,10 +154,10 @@ class RollHeader(context: Context) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val cat = CatHead(this)
     private var duck = 0f
-    private val mark = Wordmark(context, R.color.on_wall, 34f)
+    private val mark = Wordmark(context, R.color.on_wall, 31f)
 
     init {
-        contentDescription = "NoScrool"
+        contentDescription = "Scrouleau"
     }
 
     /** Le chat suit la page des yeux. [scrolled] va de 0 à 1. */
@@ -221,7 +221,7 @@ class RollHeader(context: Context) : View(context) {
     }
 }
 
-/** NoScrool : le premier « o » est un rouleau neuf, le deuxième un tube vide. */
+/** Scrouleau : le « o » est un rouleau. */
 class Wordmark(context: Context, private val color: Int, size: Float) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = Voice.DISPLAY.typeface(context)
@@ -232,27 +232,26 @@ class Wordmark(context: Context, private val color: Int, size: Float) : View(con
     private val start = paint.measureText(START)
 
     init {
-        contentDescription = "NoScrool"
+        contentDescription = "Scrouleau"
     }
 
     override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(
-        ceil(start + 4 * reel + 2 * gap + paint.measureText(END)).toInt(),
+        ceil(start + 2 * (reel + gap) + paint.measureText(END)).toInt(),
         ceil(paint.textSize).toInt(),
     )
 
     override fun onDraw(canvas: Canvas) {
         val base = paint.textSize * 0.82f
+        val x = start + gap + reel
         val y = base - reel * 0.95f
-        val left = start + reel
-        val right = left + 2 * reel + gap
         paint.color = context.getColor(color)
         canvas.drawText(START, 0f, base, paint)
-        canvas.drawText(END, right + reel + gap, base, paint)
-        circle(canvas, R.color.paper, left, y, reel)
-        circle(canvas, R.color.kraft, left, y, reel * 0.46f)
-        circle(canvas, R.color.kraft_hole, left, y, reel * 0.3f)
-        circle(canvas, R.color.kraft, right, y, reel)
-        circle(canvas, R.color.kraft_hole, right, y, reel * 0.68f)
+        canvas.drawText(END, x + reel + gap, base, paint)
+        circle(canvas, R.color.paper, x, y, reel)
+        circle(canvas, R.color.paper_shadow, x, y, reel * 0.74f)
+        circle(canvas, R.color.paper, x, y, reel * 0.66f)
+        circle(canvas, R.color.kraft, x, y, reel * 0.46f)
+        circle(canvas, R.color.kraft_hole, x, y, reel * 0.3f)
     }
 
     private fun circle(canvas: Canvas, color: Int, x: Float, y: Float, r: Float) {
@@ -261,8 +260,8 @@ class Wordmark(context: Context, private val color: Int, size: Float) : View(con
     }
 
     private companion object {
-        const val START = "NoScr"
-        const val END = "l"
+        const val START = "Scr"
+        const val END = "uleau"
     }
 }
 

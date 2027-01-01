@@ -11,5 +11,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "NoScrool"
+rootProject.name = "Scrouleau"
 include(":core", ":app")

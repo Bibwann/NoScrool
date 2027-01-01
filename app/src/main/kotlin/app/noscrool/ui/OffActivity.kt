@@ -22,7 +22,7 @@ import app.noscrool.R
 import app.noscrool.guard.GuardService
 
 /**
- * Éteindre NoScrool, volontairement pénible : vider le rouleau au doigt, puis recopier une phrase.
+ * Éteindre Scrouleau, volontairement pénible : vider le rouleau au doigt, puis recopier une phrase.
  * Assouplir les réglages ne demande que le rouleau.
  * Toujours faisable jusqu'au bout. Quitter l'écran remet tout à zéro.
  */
@@ -31,7 +31,7 @@ class OffActivity : Activity() {
     private val store get() = engine.store
     private val handler = Handler(Looper.getMainLooper())
     private val loosens by lazy { intent.getBooleanExtra(LOOSEN, false) }
-    private val stay get() = if (loosens) "Laisser comme avant" else "Laisser NoScrool allumé"
+    private val stay get() = if (loosens) "Laisser comme avant" else "Laisser Scrouleau allumé"
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -131,7 +131,7 @@ class OffActivity : Activity() {
                 add(text("« $SENTENCE »", 18f, R.color.on_wall), top = 8)
                 add(field, top = 16)
                 add(off, top = 10)
-                add(button("Laisser NoScrool allumé", true, wall = true) { finish() }, top = 10)
+                add(button("Laisser Scrouleau allumé", true, wall = true) { finish() }, top = 10)
             },
         )
     }
@@ -172,7 +172,7 @@ class OffActivity : Activity() {
 
         fun loosen(context: Context): Intent = Intent(context, OffActivity::class.java).putExtra(LOOSEN, true)
 
-        const val SENTENCE = "Je coupe NoScrool pour pouvoir scroller"
+        const val SENTENCE = "Je coupe Scrouleau pour pouvoir scroller"
 
         fun same(typed: String, wanted: String): Boolean = typed.trim().trimEnd('.').equals(wanted, ignoreCase = true)
     }

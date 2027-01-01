@@ -73,7 +73,7 @@ object Updater {
         try {
             installer.openSession(id).use { session ->
                 val digest = MessageDigest.getInstance("SHA-256")
-                session.openWrite("NoScrool.apk", 0, -1).use { out ->
+                session.openWrite("Scrouleau.apk", 0, -1).use { out ->
                     connect(release.apk).inputStream.use { it.copyTo(DigestOutputStream(out, digest)) }
                     session.fsync(out)
                 }

@@ -52,7 +52,7 @@ class Tally(private val service: AccessibilityService) {
     ).apply {
         gravity = Gravity.TOP or Gravity.START
         layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-        title = "NoScrool, reste"
+        title = "Scrouleau, reste"
     }
 }
 

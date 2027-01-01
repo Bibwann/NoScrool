@@ -283,7 +283,7 @@ class GuardService : AccessibilityService(), VeilActions {
 
     private fun locks() = Edition.GUARDS_SETTINGS && guard.settings.lock && !justTurnedOn && OffSwitch.mayBeOn(pkg)
 
-    /** Dans les réglages d'Android, sur la page qui éteint ou désinstalle NoScrool : on propose d'abord de rester. */
+    /** Dans les réglages d'Android, sur la page qui éteint ou désinstalle Scrouleau : on propose d'abord de rester. */
     private fun checkOffSwitch() {
         if (!screenOn || !locks()) return
         val root = rootInActiveWindow ?: return

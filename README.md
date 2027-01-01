@@ -1,6 +1,8 @@
-# NoScrool
+# Scrouleau
 
-![NoScrool](fastlane/metadata/android/fr-FR/images/featureGraphic.png)
+Libre, gratuit, sans pub. S'appelait NoScrool jusqu'à la version 1.14.
+
+![Scrouleau](fastlane/metadata/android/fr-FR/images/featureGraphic.png)
 
 Appli Android qui limite le scroll dans Instagram, TikTok et YouTube, dans les applis comme dans le navigateur, sans bloquer les messages.
 
@@ -24,8 +26,8 @@ Un scroll, c'est passer à la vidéo suivante, ou un coup de pouce dans un fil.
 
 Il faut Android 10 ou plus.
 
-1. Télécharge `NoScrool.apk` depuis les [Releases](../../releases/latest) et ouvre-le.
-2. Ouvre NoScrool, touche « Ouvrir Accessibilité », lis ce que l'appli regarde, accepte, puis active NoScrool.
+1. Télécharge `Scrouleau.apk` depuis les [Releases](../../releases/latest) et ouvre-le.
+2. Ouvre Scrouleau, touche « Ouvrir Accessibilité », lis ce que l'appli regarde, accepte, puis active Scrouleau.
 3. Si Android affiche « Paramètre restreint » : infos de l'appli, ⋮ en haut à droite, « Autoriser les paramètres restreints », puis recommence l'étape 2.
 4. Dans Réglages, section Droits, touche « Donner » sur chaque ligne :
 
@@ -69,13 +71,13 @@ Dans la version directe, sept touches sur le numéro de version ouvrent pour une
 
 ## Vie privée
 
-Aucune donnée ne quitte le téléphone : pas de compte, pas de serveur, pas de pub. Le service d'accessibilité ne lit en détail que les trois applis surveillées, la barre d'adresse des navigateurs et, si l'arrêt pénible est activé, les pages des réglages d'Android qui éteignent ou désinstallent NoScrool. Pour les autres applis, il reçoit seulement leur nom et la place de leur fenêtre. La seule connexion va vers GitHub, pour les mises à jour.
+Aucune donnée ne quitte le téléphone : pas de compte, pas de serveur, pas de pub. Le service d'accessibilité ne lit en détail que les trois applis surveillées, la barre d'adresse des navigateurs et, si l'arrêt pénible est activé, les pages des réglages d'Android qui éteignent ou désinstallent Scrouleau. Pour les autres applis, il reçoit seulement leur nom et la place de leur fenêtre. La seule connexion va vers GitHub, pour les mises à jour.
 
 - [Confidentialité](docs/legal/confidentialite.md)
 - [Mentions légales](docs/legal/mentions.md)
 - [Licences des éléments utilisés](docs/legal/licences.md)
 
-NoScrool n'est pas un dispositif médical, et n'est lié ni à Instagram, ni à TikTok, ni à YouTube.
+Scrouleau n'est pas un dispositif médical, et n'est lié ni à Instagram, ni à TikTok, ni à YouTube.
 
 ## Mettre en production
 
@@ -107,4 +109,4 @@ L'appli n'a aucune dépendance externe. Chaque push est testé par [`ci.yml`](.g
 
 ## Licence
 
-Tous droits réservés, voir [LICENSE](LICENSE).
+Copyright 2026-2027 Bibwann. Logiciel libre sous [GPL-3.0](LICENSE) : le code, les textes et les dessins. Les polices et la bibliothèque Kotlin gardent [leur licence](docs/legal/licences.md).

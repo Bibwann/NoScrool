@@ -1,5 +1,10 @@
 # Changements
 
+## 1.15
+
+- NoScrool s'appelle maintenant Scrouleau. Les téléphones déjà installés se mettent à jour comme avant.
+- L'appli devient un logiciel libre, sous licence GPL-3.0.
+
 ## 1.14
 
 - Nouveau chat : un petit calico tout rond, avec de grands yeux et les joues roses. Il pose ses pattes sur le rouleau.
