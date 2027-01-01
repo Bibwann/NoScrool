@@ -35,6 +35,25 @@ fun Context.poster(drawable: Int, words: View): ScrollView {
     }
 }
 
+/** Le bas d'une page : le dessin sur le mur, le mot de la fin dans le sol. */
+fun Context.ending(drawable: Int, words: String): View = column().apply {
+    add(
+        Picture(context).apply {
+            setImageResource(drawable)
+            scaleType = ImageView.ScaleType.FIT_END
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            setPadding(0, dp(16), dp(24), 0)
+        },
+        height = dp(190),
+    )
+    add(
+        title(words, 25f, R.color.on_wall).apply {
+            setBackgroundColor(getColor(R.color.floor))
+            setPadding(dp(24), dp(20), dp(24), dp(26))
+        },
+    )
+}
+
 /**
  * L'image prend la place que le texte laisse, sans jamais pousser les boutons hors de l'écran.
  * Elle sort de derrière le sol, puis bouge toute seule.

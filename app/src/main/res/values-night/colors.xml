@@ -4,10 +4,13 @@
     <color name="wall">#14204A</color>
     <color name="floor">#0B1330</color>
     <color name="on_wall">#F3E3E8</color>
+    <color name="night">#0B1330</color>
+    <color name="wall_shadow">#0F193C</color>
 
     <color name="paper">#C27F93</color>
     <color name="paper_shadow">#9A5B6F</color>
     <color name="paper_light">#D9A1B1</color>
+    <color name="paper_deep">#7F475A</color>
     <color name="muted">#2C0F18</color>
 
     <color name="kraft">#94703F</color>
@@ -16,7 +19,9 @@
     <color name="kraft_hole">#21150B</color>
 
     <color name="cat">#8D93A9</color>
+    <color name="cat_light">#70768E</color>
     <color name="metal">#4B5680</color>
+    <color name="metal_light">#66719C</color>
 
     <!-- Les bandes de la semaine, à distinguer du papier et de l'encre. -->
     <color name="strip">#34509E</color>

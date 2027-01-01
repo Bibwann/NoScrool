@@ -1,5 +1,12 @@
 # Changements
 
+## 1.13
+
+- Tous les dessins sont refaits : chat mieux proportionné, poils, moustaches, plis du papier, ombres sur le mur.
+- Chaque rubrique a sa vignette, la pause et la nuit ont leur couleur, et les limites leur tête de chat.
+- Le rouleau du haut tourne quand tu fais défiler la page. Touche le chat.
+- Les pages ont une vraie fin.
+
 ## 1.12
 
 - Changer d'onglet, ou swiper après la vidéo d'un pote, ne laisse plus passer de scrolls.

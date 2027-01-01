@@ -53,7 +53,7 @@ fun Activity.openAccessibility() = startActivity(
 
 /** @param first la liste ouvre la page : elle prend le grand titre. */
 fun Activity.rightsList(sheet: Sheet, first: Boolean) = with(sheet) {
-    add(title("Droits", if (first) 40f else 25f), top = if (first) 0 else 22)
+    add(heading("Droits", R.drawable.st_cle, if (first) 40f else 25f), top = if (first) 0 else 22)
     rights().forEachIndexed { i, right ->
         add(
             row().apply {

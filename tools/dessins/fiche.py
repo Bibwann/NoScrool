@@ -23,7 +23,7 @@ body{{margin:0;background:{B};color:{W};overflow:hidden}}</style>'''
 
 # Google arrondit les coins lui-même : l'icône est un carré plein.
 icon=f'{STYLE}<svg viewBox="18 18 72 72" width="512" height="512" style="display:block"><g transform="translate({ICON_X},{ICON_Y}) scale({ICON_SCALE})">{draw(ICON)}</g></svg>'
-banner=f'''{STYLE}<svg viewBox="0 0 360 342" width="500" height="475" style="position:absolute;right:0;bottom:0">{draw(ART["cat_pull"])}</svg>
+banner=f'''{STYLE}<svg viewBox="0 0 360 342" width="500" height="475" style="position:absolute;right:0;bottom:0">{draw(flat(ART["cat_pull"]))}</svg>
 <div style="position:absolute;left:64px;top:128px;width:520px"><div style="font:96px/1 titre">NoScrool</div>
 <div style="font:34px/1.3 texte;margin-top:26px">Limite Reels, TikTok et Shorts.<br>Laisse passer tes potes.</div></div>'''
 

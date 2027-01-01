@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
 import android.os.Bundle
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
@@ -11,6 +12,8 @@ import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
 import app.noscrool.R
 import kotlin.math.ceil
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
@@ -88,7 +91,7 @@ class PullRoll(context: Context, private val meters: Int, private val onPull: (l
         val used = pulled / total
         val axis = context.dp(150).toFloat()
         val size = rollSize(context, used)
-        cat.draw(canvas, w - side - context.dp(134), axis - size / 2 - context.dp(60) - context.dp(38) * used, context.dp(124))
+        cat.draw(canvas, w - side - context.dp(150), axis - size / 2 - context.dp(68) - context.dp(44) * used, context.dp(144))
 
         if (!isEmpty) {
             paint.color = context.getColor(R.color.paper)
@@ -105,7 +108,7 @@ class PullRoll(context: Context, private val meters: Int, private val onPull: (l
                 y += every
             }
         }
-        canvas.drawRoll(context, paint, side, w, axis + size / 2, used)
+        canvas.drawRoll(context, paint, side, w, axis + size / 2, used, pulled)
     }
 
     private companion object {
@@ -122,7 +125,7 @@ fun rollSize(context: Context, used: Float): Float {
 }
 
 /** Le rouleau vu de face, posé sur sa tige. */
-fun Canvas.drawRoll(context: Context, paint: Paint, side: Float, w: Float, bottom: Float, used: Float) {
+fun Canvas.drawRoll(context: Context, paint: Paint, side: Float, w: Float, bottom: Float, used: Float, spin: Float = 0f) {
     fun rect(color: Int, l: Float, t: Float, r: Float, b: Float) {
         paint.color = context.getColor(color)
         drawRect(l, t, r, b, paint)
@@ -132,6 +135,9 @@ fun Canvas.drawRoll(context: Context, paint: Paint, side: Float, w: Float, botto
     val size = rollSize(context, used)
     val top = bottom - size
     val middle = bottom - size / 2
+    val shift = context.dp(9).toFloat()
+    val fat = if (used < 1f) size else tube
+    rect(R.color.wall_shadow, side + shift, bottom - size / 2 - fat / 2 + shift, w - side + shift, bottom)
     rect(R.color.metal, 0f, middle - context.dp(5), w, middle + context.dp(5))
     val out = context.dp(7).toFloat()
     rect(R.color.kraft, side - out, middle - tube / 2, w - side + out, middle + tube / 2)
@@ -140,5 +146,33 @@ fun Canvas.drawRoll(context: Context, paint: Paint, side: Float, w: Float, botto
         rect(R.color.paper, side, top, w - side, bottom)
         rect(R.color.paper_light, side, top + size * 0.14f, w - side, top + size * 0.24f)
         rect(R.color.paper_shadow, side, top + size * 0.8f, w - side, bottom)
+        embossing(context, paint, side, w - side, top, size, spin)
     }
+}
+
+/** Le gaufrage : des losanges qui tournent avec le rouleau, et s'écrasent vers les bords comme sur un cylindre. */
+private fun Canvas.embossing(context: Context, paint: Paint, left: Float, right: Float, top: Float, size: Float, spin: Float) {
+    val r = context.dp(4).toFloat()
+    val gap = context.dp(30).toFloat()
+    val rows = 8
+    val turn = spin / (size * Math.PI.toFloat()) * 2
+    val dot = Path()
+    paint.color = context.getColor(R.color.paper_light)
+    for (row in 0 until rows) {
+        // L'angle de la rangée sur la face visible, de 0 (en haut) à π (en bas).
+        val angle = ((row.toFloat() / rows + turn) % 1f + 1f) % 1f * Math.PI.toFloat()
+        val y = top + size / 2 * (1 - cos(angle))
+        val flat = sin(angle)
+        if (flat < 0.35f || y > top + size * 0.76f || y < top + size * 0.3f) continue
+        var x = left + gap * if (row % 2 == 0) 0.5f else 1f
+        while (x < right - r) {
+            dot.moveTo(x, y - r * flat)
+            dot.lineTo(x + r, y)
+            dot.lineTo(x, y + r * flat)
+            dot.lineTo(x - r, y)
+            dot.close()
+            x += gap
+        }
+    }
+    drawPath(dot, paint)
 }

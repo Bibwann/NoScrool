@@ -2,6 +2,7 @@ package app.noscrool.ui
 
 import android.app.Activity
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.provider.Settings
@@ -17,12 +18,17 @@ import app.noscrool.R
 import app.noscrool.guard.GuardService
 
 class MainActivity : Activity() {
-    private enum class Page(val label: String) { TODAY("Aujourd'hui"), HEALTH("Santé"), SETTINGS("Réglages") }
+    private enum class Page(val label: String, val icon: Int, val picture: Int, val end: String) {
+        TODAY("Aujourd'hui", R.drawable.tab_rouleau, R.drawable.cat_sleep, "Ici, au moins, ça s'arrête."),
+        HEALTH("Santé", R.drawable.tab_coeur, R.drawable.cat_back, "Lève les yeux, regarde au loin."),
+        SETTINGS("Réglages", R.drawable.tab_patte, R.drawable.cat_end, "Plus rien à régler."),
+    }
 
     private val engine by lazy { Engine.get(this) }
     private var page = Page.TODAY
     private lateinit var roll: RollHeader
     private lateinit var paper: FrameLayout
+    private lateinit var end: FrameLayout
     private lateinit var scroll: ScrollView
     private lateinit var tabs: LinearLayout
     private lateinit var effort: LinearLayout
@@ -32,11 +38,20 @@ class MainActivity : Activity() {
         state?.getString(PAGE)?.let { page = Page.valueOf(it) }
         roll = RollHeader(this)
         // Le papier sort de derrière le rouleau : il est coupé à sa hauteur pendant qu'il se déroule.
-        paper = FrameLayout(this).apply { setPadding(dp(RollHeader.SIDE), 0, dp(RollHeader.SIDE), dp(28)) }
+        paper = FrameLayout(this).apply {
+            setPadding(dp(RollHeader.SIDE), 0, dp(RollHeader.SIDE), dp(28))
+            // L'ombre de la feuille dépasse sur le mur.
+            clipToPadding = false
+            clipChildren = false
+        }
+        end = FrameLayout(this)
         scroll = ScrollView(this).apply {
             isVerticalScrollBarEnabled = false
-            addView(column().apply { add(roll); add(paper) })
-            setOnScrollChangeListener { _, _, y, _, _ -> roll.look(y / dp(110).toFloat()) }
+            addView(column().apply { add(roll); add(paper); add(end) })
+            setOnScrollChangeListener { _, _, y, _, _ ->
+                roll.look(y / dp(110).toFloat())
+                roll.spin = -y.toFloat()
+            }
         }
         effort = column(16).apply {
             setBackgroundColor(getColor(R.color.floor))
@@ -58,7 +73,7 @@ class MainActivity : Activity() {
             }.fitBars(tabs),
         )
         render()
-        if (state == null) unroll(first = true)
+        if (state == null) unroll()
     }
 
     /** Refusé pour de bon : Android n'affiche plus la question, il faut passer par les réglages. */
@@ -97,6 +112,12 @@ class MainActivity : Activity() {
         val wasAsking = effort.visibility == View.VISIBLE
         val asks = page == Page.SETTINGS && engine.draft != null
         effort.visibility = if (asks) View.VISIBLE else View.GONE
+        // La page a une fin, et ça se voit.
+        if (end.tag != page) {
+            end.tag = page
+            end.removeAllViews()
+            end.addView(ending(page.picture, page.end))
+        }
         if (offset != 0f) unroll()
         // Le bandeau ne doit pas cacher la ligne qu'on vient de toucher.
         scroll.post { scroll.scrollTo(0, if (asks && !wasAsking) y + effort.height else y) }
@@ -104,8 +125,13 @@ class MainActivity : Activity() {
         tabs.removeAllViews()
         Page.entries.forEach { p ->
             val current = p == page
-            val tab = text(p.label, 16f, if (current) R.color.paper else R.color.on_bar, if (current) Voice.STRONG else Voice.BODY).apply {
-                gravity = Gravity.CENTER
+            val front = if (current) R.color.ink else R.color.on_bar
+            val tab = Tab(this, current).apply {
+                text = unbroken(p.label)
+                typeface = (if (current) Voice.STRONG else Voice.BODY).typeface(context)
+                setTextColor(getColor(front))
+                setCompoundDrawablesRelativeWithIntrinsicBounds(0, p.icon, 0, 0)
+                compoundDrawableTintList = ColorStateList.valueOf(getColor(front))
                 isSelected = current
                 setOnClickListener {
                     if (page != p) {
@@ -116,7 +142,7 @@ class MainActivity : Activity() {
                     }
                 }
             }
-            tabs.add(tab, width = 0, height = dp(60), weight = 1f)
+            tabs.add(tab, width = 0, height = dp(66), weight = 1f)
         }
     }
 
@@ -132,7 +158,7 @@ class MainActivity : Activity() {
         unroll()
     }
 
-    private fun unroll(first: Boolean = false) = (paper.getChildAt(0) as Sheet).unroll(first)
+    private fun unroll() = (paper.getChildAt(0) as Sheet).unroll { roll.spin = it - scroll.scrollY }
 
     private companion object {
         const val PAGE = "page"

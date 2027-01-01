@@ -62,6 +62,12 @@ fun Context.text(value: CharSequence, size: Float = 16f, color: Int = R.color.in
 fun Context.title(value: CharSequence, size: Float = 25f, color: Int = R.color.ink): TextView =
     text(value, size, color, Voice.DISPLAY).apply { isAccessibilityHeading = true }
 
+/** Titre de rubrique, avec sa vignette collée un peu de travers. */
+fun Context.heading(value: CharSequence, sticker: Int, size: Float = 25f, color: Int = R.color.ink): LinearLayout = row().apply {
+    add(title(value, size, color), width = 0, weight = 1f)
+    add(Sticker(context, sticker), top = 12, width = dp(54), height = dp(54))
+}
+
 /** Titre à l'intérieur d'une section. */
 fun Context.subtitle(value: CharSequence): TextView = text(value, 20f, voice = Voice.STRONG).apply { isAccessibilityHeading = true }
 
@@ -87,6 +93,16 @@ fun Context.button(label: CharSequence, primary: Boolean, wall: Boolean = false,
         accessibilityDelegate = ButtonRole
     }
 }
+
+/** Un choix parmi plusieurs, avec la tête que fait le chat. */
+fun Context.choice(label: CharSequence, face: Int, selected: Boolean, onClick: (View) -> Unit): TextView =
+    button(label, false, wall = selected, onClick).apply {
+        val cat = context.getDrawable(face)!!.apply { setBounds(0, 0, dp(59), dp(50)) }
+        setCompoundDrawables(null, cat, null, null)
+        compoundDrawablePadding = dp(4)
+        if (selected) background = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), shape(getColor(R.color.strip)), shape(Color.WHITE))
+        isSelected = selected
+    }
 
 /** Action discrète, soulignée comme un lien. */
 fun Context.link(label: CharSequence, wall: Boolean = false, onClick: (View) -> Unit): TextView =

@@ -12,11 +12,11 @@ import app.noscrool.core.Insight
 import app.noscrool.core.Source
 
 fun Activity.healthPage(engine: Engine): Sheet = Sheet(this).apply {
-    add(title("Ton bilan", 40f))
+    add(heading("Ton bilan", R.drawable.st_coeur, 40f))
     HealthReport.of(engine.store.history(engine.day())).forEachIndexed { i, it -> add(insight(it), top = if (i == 0) 18 else 30) }
     perforation()
 
-    add(title("Ce que disent les études"), top = 22)
+    add(heading("Ce que disent les études", R.drawable.st_livre), top = 22)
     add(
         text(
             "Aucune autorité de santé ne fixe un nombre de scrolls ou de minutes pour les adultes. " +

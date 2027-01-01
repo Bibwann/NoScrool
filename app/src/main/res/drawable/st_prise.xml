@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp"
+    android:height="64dp"
+    android:viewportWidth="64"
+    android:viewportHeight="64">
+    <path
+        android:fillColor="@color/wall"
+        android:pathData="M57,49C54,53.5 48.7,57.8 44,60C39.3,62.2 34,62.7 29,62C24,61.3 18.2,59.2 14,56C9.8,52.8 6,47.7 4,43C2,38.3 1.2,33 2,28C2.8,23 6,16.8 9,13C12,9.2 16.2,6.8 20,5C23.8,3.2 27.5,1.8 32,2C36.5,2.2 42.5,3.5 47,6C51.5,8.5 56.5,12.5 59,17C61.5,21.5 62.3,27.7 62,33C61.7,38.3 60,44.5 57,49z" />
+    <path
+        android:pathData="M31,46C31,54 40,55 46,51C52,47 56,49 60,52"
+        android:strokeWidth="4.5"
+        android:strokeColor="@color/kraft"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M25,10V20M39,10V20"
+        android:strokeWidth="4"
+        android:strokeColor="@color/metal_light"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:fillColor="@color/metal"
+        android:pathData="M18,20h28v8a14,14 0,0 1 -28,0z" />
+    <path
+        android:fillColor="@color/metal_light"
+        android:pathData="M21,22h6v8a10,10 0,0 0 2,6a11,11 0,0 1 -8,-8z" />
+    <path
+        android:fillColor="@color/metal"
+        android:pathData="M28,40h8v7h-8z" />
+</vector>

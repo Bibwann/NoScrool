@@ -4,11 +4,15 @@ import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
 import android.util.TypedValue
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.animation.DecelerateInterpolator
 import android.widget.ImageView
@@ -32,6 +36,22 @@ class Sheet(context: Context) : LinearLayout(context) {
         setPadding(context.dp(22), context.dp(26), context.dp(22), context.dp(40))
     }
 
+    /** Une bande d'une autre matière, d'un bord à l'autre de la feuille. */
+    fun band(color: Int, fill: LinearLayout.() -> Unit) {
+        val side = context.dp(22)
+        val band = context.column().apply {
+            setBackgroundColor(context.getColor(color))
+            setPadding(side, side, side, context.dp(26))
+            fill()
+        }
+        add(band, top = 28).apply {
+            (layoutParams as LayoutParams).apply {
+                marginStart = -side
+                marginEnd = -side
+            }
+        }
+    }
+
     override fun onDraw(canvas: Canvas) {
         val w = width.toFloat()
         val base = height - tear
@@ -41,6 +61,13 @@ class Sheet(context: Context) : LinearLayout(context) {
         path.lineTo(w, base)
         path.tearTo(w, 0f, base, tear)
         path.close()
+        // L'ombre sur le mur : un aplat décalé.
+        canvas.save()
+        canvas.translate(context.dp(9).toFloat(), context.dp(8).toFloat())
+        paint.color = context.getColor(R.color.wall_shadow)
+        canvas.drawPath(path, paint)
+        canvas.drawRect(0f, -context.dp(8).toFloat(), w, 0f, paint)
+        canvas.restore()
         paint.color = context.getColor(R.color.paper)
         canvas.drawPath(path, paint)
         // Ombre du rouleau sur la feuille.
@@ -48,15 +75,22 @@ class Sheet(context: Context) : LinearLayout(context) {
         canvas.drawRect(0f, 0f, w, context.dp(7).toFloat(), paint)
     }
 
-    /** Se déroule depuis le rouleau. [first] : l'appli vient de s'ouvrir, les chiffres s'animent aussi. */
-    fun unroll(first: Boolean) {
+    /** Se déroule depuis le rouleau, puis tout ce qui sait bouger bouge. */
+    fun unroll(onMove: (Float) -> Unit) {
         ValueAnimator.ofFloat(-context.dp(460).toFloat(), 0f).apply {
             duration = 420
             interpolator = DecelerateInterpolator(1.8f)
-            addUpdateListener { translationY = it.animatedValue as Float }
+            addUpdateListener {
+                translationY = it.animatedValue as Float
+                onMove(translationY)
+            }
             start()
         }
-        if (first) (0 until childCount).forEach { (getChildAt(it) as? Lively)?.play() }
+        lively(this).forEach { it.play() }
+    }
+
+    private fun lively(group: ViewGroup): List<Lively> = group.children.flatMap {
+        listOfNotNull(it as? Lively) + if (it is ViewGroup) lively(it) else emptyList()
     }
 }
 
@@ -78,6 +112,7 @@ private class Perforation(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         val dash = context.dp(9).toFloat()
         val gap = context.dp(7).toFloat()
+        canvas.clipRect(0, 0, width, height)
         var x = -gap / 2
         while (x < width) {
             canvas.drawRect(x, 0f, x + dash, height.toFloat(), paint)
@@ -118,6 +153,7 @@ class RollHeader(context: Context) : View(context) {
     private var slim: ValueAnimator? = null
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val cat = CatHead(this)
+    private var duck = 0f
     private val mark = Wordmark(context, R.color.on_wall, 34f)
 
     init {
@@ -129,6 +165,29 @@ class RollHeader(context: Context) : View(context) {
         cat.lookY = scrolled.coerceIn(0f, 1f)
         cat.lookX = 0.7f - 1.2f * cat.lookY
         invalidate()
+    }
+
+    /** De combien le papier a défilé : le rouleau tourne avec. */
+    var spin = 0f
+        set(value) {
+            field = value
+            invalidate()
+        }
+
+    /** Touche le chat : il se cache, puis ressort. */
+    @SuppressLint("ClickableViewAccessibility") // un clin d'œil, rien d'utile
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        if (e.actionMasked != MotionEvent.ACTION_DOWN || e.x < width - context.dp(170) || !moves()) return super.onTouchEvent(e)
+        performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+        ValueAnimator.ofFloat(0f, 1f, 1f, 0f).apply {
+            duration = 720
+            addUpdateListener {
+                duck = it.animatedValue as Float
+                invalidate()
+            }
+            start()
+        }
+        return true
     }
 
     private fun show(value: Float) {
@@ -150,8 +209,8 @@ class RollHeader(context: Context) : View(context) {
         canvas.restore()
 
         val top = height - rollSize(context, shown)
-        cat.draw(canvas, width - side - context.dp(134), top - context.dp(60) - context.dp(38) * shown, context.dp(124))
-        canvas.drawRoll(context, paint, side, width.toFloat(), height.toFloat(), shown)
+        cat.draw(canvas, width - side - context.dp(150), top - context.dp(68) - context.dp(44) * shown + context.dp(110) * duck, context.dp(144))
+        canvas.drawRoll(context, paint, side, width.toFloat(), height.toFloat(), shown, spin)
     }
 
     companion object {
@@ -217,6 +276,103 @@ fun Context.line(label: String, value: String, voice: Voice = Voice.BODY, color:
     add(text(value, 17f, color, voice).apply { fontFeatureSettings = "tnum" }, top = 12, width = WRAP_CONTENT)
 }
 
+/** Une part du quota, en bande qui s'allonge. */
+@SuppressLint("ViewConstructor")
+class Bar(context: Context, private val part: Float) : View(context), Lively {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private var grown = 1f
+
+    init {
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val h = height.toFloat()
+        paint.color = context.getColor(R.color.paper_light)
+        canvas.drawRoundRect(0f, 0f, width.toFloat(), h, h / 2, h / 2, paint)
+        val end = width * part.coerceIn(0f, 1f) * grown
+        if (end <= 0) return
+        paint.color = context.getColor(R.color.strip)
+        canvas.drawRoundRect(0f, 0f, maxOf(end, h), h, h / 2, h / 2, paint)
+    }
+
+    override fun play() {
+        if (!moves()) return
+        ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 620
+            startDelay = 200
+            interpolator = DecelerateInterpolator(1.6f)
+            addUpdateListener { grown = it.animatedValue as Float; invalidate() }
+            start()
+        }
+    }
+}
+
+/** Le quota du jour en dix feuilles : celles qui restent, et la place de celles qui sont parties. */
+@SuppressLint("ViewConstructor")
+class Leaves(context: Context, private val left: Float) : View(context), Lively {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val path = Path()
+    private var at = left
+
+    init {
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val u = context.dp(1).toFloat()
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val cell = w / COUNT
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 2 * u
+        paint.color = context.getColor(R.color.paper_shadow)
+        paint.pathEffect = DashPathEffect(floatArrayOf(5 * u, 5 * u), 0f)
+        canvas.drawRect(u, u, w - u, h - u, paint)
+        paint.pathEffect = null
+        paint.style = Paint.Style.FILL
+        if (at <= 0) return
+        val end = w * at.coerceIn(0f, 1f)
+        path.rewind()
+        path.moveTo(0f, 0f)
+        path.lineTo(end, 0f)
+        // Déchiré du côté qui part, sauf s'il est encore entier.
+        if (at < 1f) for (i in 1..4) {
+            path.lineTo((end - 5 * u).coerceAtLeast(0f), h * (i - 0.5f) / 4)
+            path.lineTo(end, h * i / 4)
+        }
+        path.lineTo(end, h)
+        path.lineTo(0f, h)
+        path.close()
+        paint.color = context.getColor(R.color.strip)
+        canvas.drawPath(path, paint)
+        paint.color = context.getColor(R.color.paper)
+        for (i in 1 until COUNT) {
+            val x = cell * i
+            if (x > end - 6 * u) break
+            var y = 2 * u
+            while (y < h) {
+                canvas.drawRect(x - u, y, x + u, minOf(y + 4 * u, h), paint)
+                y += 8 * u
+            }
+        }
+    }
+
+    override fun play() {
+        if (!moves()) return
+        ValueAnimator.ofFloat(1f, left).apply {
+            duration = 700
+            interpolator = DecelerateInterpolator(1.6f)
+            addUpdateListener { at = it.animatedValue as Float; invalidate() }
+            start()
+        }
+    }
+
+    private companion object {
+        const val COUNT = 10
+    }
+}
+
 /** Le verdict du chat. Le mot est toujours écrit, la tête ne fait que l'appuyer. */
 fun Context.verdict(level: Level): View? {
     val (face, label) = when (level) {
@@ -226,7 +382,7 @@ fun Context.verdict(level: Level): View? {
         Level.INFO -> return null
     }
     return row().apply {
-        addView(picture(face, 59, 50))
+        addView(picture(face, 70, 60))
         add(text(label, 16f, voice = Voice.STRONG), top = 10, width = WRAP_CONTENT)
     }
 }

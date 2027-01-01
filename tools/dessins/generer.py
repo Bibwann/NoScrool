@@ -9,48 +9,8 @@ from pathlib import Path
 from formes import *
 
 OUT_DIR=Path(__file__).resolve().parents[2]/'app/src/main/res/drawable'
-names={P:'paper',PS:'paper_shadow',PL:'paper_light',K:'kraft',KS:'kraft_shadow',KL:'kraft_light',KD:'kraft_hole',N:'cat',W:'eye',I:'pupil',M:'metal'}
-
-# --- Animations
-def g(name,pivot,kids,*anims): return ('g',name,pivot,kids,anims)
-def a(prop,ms,keys,loop=True): return (prop,ms,keys,loop)
-BLINK=a('scaleY',4200,[(0,1),(.93,1),(.955,.06),(.98,1),(1,1)])
-def sway(deg,ms=2600): return a('rotation',ms,[(0,0),(.25,deg),(.5,0),(.75,-deg),(1,0)])
-def face(x,y,look=0,blink=BLINK,lookanim=None):
-    """Tête avec les yeux à part pour qu'ils clignent."""
-    h=head(x,y,look); base=h[:3]+h[7:]; eyes=h[3:5]; pup=h[5:7]
-    pup=[g('pupils',(0,0),pup,lookanim)] if lookanim else pup
-    return base+[g('eyes',(x,y-4),eyes+pup,blink)]
-OUT={}
-c=ART['cat_pull']
-# 0 tige,1 papier,2 rouleau,3 ombre,4 clair,5 kraft,6 trou,7-8 perforations,9 queue,10 corps,11 bras,... tête, pattes
-PULL=[(0,0),(.08,0),(.34,1),(.5,1),(.7,0),(1,0)]
-OUT['cat_pull']=[c[0],c[1],
- g('perfs',(0,0),[perf(168,332,116),perf(168,332,196),perf(168,332,276)],a('translateY',1900,[(0,0),(.08,0),(.34,80),(1,80)])),
- *c[2:7],
- g('tail',(60,334),[c[9]],sway(5)), c[10],
- g('arm',(128,236),[c[11],c[-1]],a('rotation',1900,[(0,-10),(.08,-10),(.34,16),(.5,16),(.72,-10),(1,-10)])),
- *face(103,170)]
-c=ART['cat_end']
-OUT['cat_end']=[*c[:7],c[7],
- g('scrap',(235,66),[c[8],c[9]],sway(2,3000)), c[10],
- *face(250,262,look=-7,lookanim=a('translateX',5200,[(0,0),(.3,0),(.36,13),(.62,13),(.68,0),(1,0)]))]
-c=ART['cat_sleep']
-n=len(c)
-OUT['cat_sleep']=[*c[:5],
- g('tail',(302,182),[c[6]],sway(4,4200)),
- g('body',(200,202),[c[5]],a('scaleY',3600,[(0,1),(.5,1.035),(1,1)])),
- *c[7:n-1],
- g('zbig',(250,55),[s(W,7,'M236,40L264,40L237,70L266,70')],a('translateY',3600,[(0,6),(.5,-6),(1,6)])),
- g('zsmall',(296,20),[s(W,7,'M286,16L306,16L287,37L307,37')],a('translateY',3600,[(0,-4),(.5,8),(1,-4)]))]
-c=ART['cat_back']
-OUT['cat_back']=[*c[:8],
- g('sheet',(276,240),[c[8],c[9]],a('translateY',800,[(0,-70),(.55,0),(.72,-9),(.86,0),(1,0)],False),a('rotation',800,[(0,-14),(.55,3),(1,0)],False)),
- g('tail',(126,330),[c[10]],sway(5)), c[11]]
-c=ART['cat_gift']
-OUT['cat_gift']=[g('tail',(108,330),[c[0]],sway(6)), c[1],
- g('offer',(174,330),[*face(174,142),c[-7],c[-6],g('play',(181,219),[c[-5]],a('scaleX',1500,[(0,1),(.5,1.13),(1,1)]),a('scaleY',1500,[(0,1),(.5,1.13),(1,1)])),*c[-4:]],
-   a('translateY',650,[(0,70),(.6,-8),(1,0)],False))]
+names={P:'paper',PS:'paper_shadow',PL:'paper_light',PD:'paper_deep',K:'kraft',KS:'kraft_shadow',KL:'kraft_light',KD:'kraft_hole',
+       N:'cat',NL:'cat_light',W:'eye',I:'pupil',M:'metal',ML:'metal_light',B:'wall',BS:'wall_shadow'}
 
 # --- Écriture en XML Android
 def indent(n): return '    '*n
@@ -112,15 +72,21 @@ def vec(size,g,tx,ty,inner,note): return f'''<?xml version="1.0" encoding="utf-8
     </group>
 </vector>
 '''
-def hole(cx,cy,rx,ry): return f'M{cx-rx},{cy}a{rx},{ry} 0,1 0,{2*rx} 0a{rx},{ry} 0,1 0,{-2*rx} 0z'
-# Une couleur : la tête seule, yeux percés (sens inverse pour que le trou reste un trou).
-h=head(0,0)[0][2]+hole(-23,-4,15,16)+hole(23,-5,15,16)+el(-23,-3,6,10)+el(23,-4,6,10)
+# Une couleur : la tête seule, yeux percés (un trou dans la tête, une pupille dans le trou).
+holes=[x[2] for x in flat(eyes(0,0))]
+h=head(0,0)[0][0][2]+''.join(holes[:4])
 inner=f'        <path\n            android:fillColor="#FFFFFF"\n            android:fillType="evenOdd"\n            android:pathData="{h}" />'
 
-files={n:avd(xs) for n,xs in OUT.items()}
-files|={n:still(132,112,ART[n]) for n in ('cat_face_good','cat_face_watch','cat_face_high')}
-# Tête sans yeux, pour l'en-tête : les yeux sont dessinés par CatHead.
-whole=head(66,64); files['cat_head']=still(132,112,whole[:3]+whole[7:])
+FACES=('cat_face_good','cat_face_watch','cat_face_high')
+files={n:avd(xs) for n,xs in ART.items() if n not in FACES}
+files|={n:still(150,128,flat(ART[n])) for n in FACES}
+# La tête de l'en-tête est en deux morceaux : CatHead fait cligner les yeux et bouge les pupilles.
+skull,look,snout=head(75,76)
+files['cat_head']=still(150,128,skull+snout)
+files['cat_eyes']=still(150,128,look[:2])
+files['cat_face_calm']=still(150,128,flat(face(75,76)))
+files|={k:still(64,64,xs) for k,xs in STICKERS.items()}
+files|={k:still(24,24,[f(W,d)]) for k,d in TABS.items()}
 files['ic_mark']=vec(108,ICON_SCALE,ICON_X,ICON_Y,body(ICON),"Le chat derrière son rouleau. Couleurs fixes : l'icône ne change pas la nuit.")
 files['ic_mono']=vec(108,0.46,54,54+8*0.46,inner,"Version une couleur, pour les icônes à thème d'Android.")
 files['ic_status']=vec(24,0.19,12,12+8*0.19,inner,'La tête du chat, pour la barre de notifications.')

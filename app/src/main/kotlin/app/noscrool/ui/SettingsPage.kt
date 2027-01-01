@@ -37,7 +37,7 @@ fun MainActivity.settingsPage(engine: Engine): Sheet = Sheet(this).apply {
         perforation()
     }
     val second = missing || admin != null
-    add(title("Limites", if (second) 25f else 40f), top = if (second) 22 else 0)
+    add(heading("Limites", R.drawable.st_rouleau, if (second) 25f else 40f), top = if (second) 22 else 0)
     add(
         text(
             if (engine.store.pending != null) "Une partie de tes changements est plus souple : elle s'appliquera demain à 4 h."
@@ -51,15 +51,18 @@ fun MainActivity.settingsPage(engine: Engine): Sheet = Sheet(this).apply {
         // Côte à côte, les mots se couperaient en grand texte.
         (if (bigText()) column() else row()).apply {
             val side = !bigText()
-            listOf("Strict" to Settings.STRICT, "Conseillé" to Settings.RECOMMENDED, "Doux" to Settings.SOFT)
-                .forEachIndexed { i, (name, preset) ->
+            listOf(
+                Triple("Strict", Settings.STRICT, R.drawable.cat_face_watch),
+                Triple("Conseillé", Settings.RECOMMENDED, R.drawable.cat_face_calm),
+                Triple("Doux", Settings.SOFT, R.drawable.cat_face_good),
+            )
+                .forEachIndexed { i, (name, preset, face) ->
                     val kept = preset.copy(
                         apps = s.apps, limitFeed = s.limitFeed, limitExplore = s.limitExplore, limitWeb = s.limitWeb, counter = s.counter, lock = s.lock,
                         nightEnabled = s.nightEnabled, nightStart = s.nightStart, nightEnd = s.nightEnd,
                     )
-                    val b = button(name, primary = s == kept) { change(kept) }
+                    val b = choice(name, face, s == kept) { change(kept) }
                     b.setPadding(dp(4), dp(10), dp(4), dp(10))
-                    b.isSelected = s == kept
                     if (side) add(b, top = if (i == 0) 0 else 8, width = 0, weight = 1f) else add(b, top = if (i == 0) 0 else 8)
                 }
         },
@@ -72,16 +75,21 @@ fun MainActivity.settingsPage(engine: Engine): Sheet = Sheet(this).apply {
     add(stepper("Attente avant de scroller", "${s.gateSeconds} s", s.gateSeconds, 0..60, 1) { change(s.copy(gateSeconds = it)) })
     add(stepper("Pauses par jour", "${s.pausesPerDay}", s.pausesPerDay, 0..10, 1) { change(s.copy(pausesPerDay = it)) })
 
-    perforation()
-    add(title("Nuit"), top = 22)
-    add(toggle("Bloquer le scroll la nuit", s.nightEnabled) { change(s.copy(nightEnabled = it)) }, top = 6)
-    if (s.nightEnabled) {
-        add(time("Début", s.nightStart) { change(s.copy(nightStart = it)) })
-        add(time("Fin", s.nightEnd) { change(s.copy(nightEnd = it)) })
+    band(R.color.night) {
+        add(
+            row().apply {
+                add(title("Nuit", color = R.color.on_wall), width = 0, weight = 1f)
+                add(Sticker(context, if (s.nightEnabled) R.drawable.cat_face_good else R.drawable.cat_face_high), top = 12, width = dp(75), height = dp(64))
+            },
+        )
+        add(toggle("Bloquer le scroll la nuit", s.nightEnabled, dark = true) { change(s.copy(nightEnabled = it)) }, top = 2)
+        if (s.nightEnabled) {
+            add(time("Début", s.nightStart) { change(s.copy(nightStart = it)) })
+            add(time("Fin", s.nightEnd) { change(s.copy(nightEnd = it)) })
+        }
     }
 
-    perforation()
-    add(title("Applis"), top = 22)
+    add(heading("Applis", R.drawable.st_telephone), top = 22)
     TargetApp.entries.forEach { app ->
         add(toggle(app.label, app in s.apps) { change(s.copy(apps = if (it) s.apps + app else s.apps - app)) }, top = 2)
     }
@@ -94,12 +102,12 @@ fun MainActivity.settingsPage(engine: Engine): Sheet = Sheet(this).apply {
 
     Edition.updates(this@settingsPage)?.let {
         perforation()
-        add(title("Mises à jour"), top = 22)
+        add(heading("Mises à jour", R.drawable.st_colis), top = 22)
         add(it, top = 6)
     }
 
     perforation()
-    add(title("Ça bloque mal ?"), top = 22)
+    add(heading("Ça bloque mal ?", R.drawable.st_loupe), top = 22)
     add(diagnostic(), top = 6)
 
     if (!missing) {
@@ -108,7 +116,7 @@ fun MainActivity.settingsPage(engine: Engine): Sheet = Sheet(this).apply {
     }
 
     perforation()
-    add(title("Éteindre NoScrool"), top = 22)
+    add(heading("Éteindre NoScrool", R.drawable.st_prise), top = 22)
     add(toggle("Rendre l'arrêt pénible", s.lock) { change(s.copy(lock = it)) }, top = 6)
     add(
         text(
@@ -131,7 +139,7 @@ fun MainActivity.settingsPage(engine: Engine): Sheet = Sheet(this).apply {
     )
 
     perforation()
-    add(title("À propos"), top = 22)
+    add(heading("À propos", R.drawable.st_patte), top = 22)
     val about = add(
         text(
             "Version ${BuildConfig.VERSION_NAME}. NoScrool n'est lié ni à Instagram, ni à TikTok, ni à YouTube. Ce n'est pas un dispositif médical.",
@@ -165,11 +173,11 @@ private fun Activity.stepper(label: String, shown: String, value: Int, range: In
         add(round("+", "plus", (value + step).coerceIn(range)), width = dp(56), height = dp(48))
     }
 
-private fun Activity.toggle(label: String, on: Boolean, set: (Boolean) -> Unit): View = FlatSwitch(this).apply {
+private fun Activity.toggle(label: String, on: Boolean, dark: Boolean = false, set: (Boolean) -> Unit): View = FlatSwitch(this, dark).apply {
     text = unbroken(label)
     textSize = 17f
     typeface = Voice.BODY.typeface(context)
-    setTextColor(getColor(R.color.ink))
+    setTextColor(getColor(if (dark) R.color.on_wall else R.color.ink))
     minHeight = dp(52)
     isChecked = on
     setOnCheckedChangeListener { _, checked -> set(checked) }
@@ -177,8 +185,8 @@ private fun Activity.toggle(label: String, on: Boolean, set: (Boolean) -> Unit):
 
 private fun Activity.time(label: String, value: Int, set: (Int) -> Unit): View = row().apply {
     minimumHeight = dp(56)
-    add(text(label, 17f), width = 0, weight = 1f)
-    val pick = button(clock(value), false) {
+    add(text(label, 17f, R.color.on_wall), width = 0, weight = 1f)
+    val pick = button(clock(value), false, wall = true) {
         TimePickerDialog(context, { _, h, m -> set(h * 60 + m) }, value / 60, value % 60, true).show()
     }
     pick.contentDescription = "$label : ${clock(value)}, modifier"

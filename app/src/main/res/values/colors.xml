@@ -4,10 +4,13 @@
     <color name="wall">#2F62D0</color>
     <color name="floor">#1F4AA6</color>
     <color name="on_wall">#FFFFFF</color>
+    <color name="night">#14204A</color>
+    <color name="wall_shadow">#2856BA</color>
 
     <color name="paper">#F5A8BC</color>
     <color name="paper_shadow">#DE8099</color>
     <color name="paper_light">#FBD0DA</color>
+    <color name="paper_deep">#C4607B</color>
     <color name="ink">#141414</color>
     <color name="muted">#5F2738</color>
 
@@ -17,9 +20,11 @@
     <color name="kraft_hole">#3B2717</color>
 
     <color name="cat">#141414</color>
+    <color name="cat_light">#383B4E</color>
     <color name="eye">#FFFFFF</color>
     <color name="pupil">#141414</color>
     <color name="metal">#141414</color>
+    <color name="metal_light">#4A4D60</color>
 
     <!-- Le fond de l'icône, le même jour et nuit. -->
     <color name="icon_wall">#2F62D0</color>

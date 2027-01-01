@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.LinearLayout
 import app.noscrool.Engine
 import app.noscrool.R
 import app.noscrool.Usage
@@ -33,28 +34,25 @@ fun Activity.todayPage(engine: Engine): Sheet = Sheet(this).apply {
     else if (GuardService.running == null) crashed(this)
     if (!on || GuardService.running == null) perforation()
     remaining(engine, today, if (on && GuardService.running != null) 8 else 24)
-    perforation()
 
     // Éteint, une pause ne servirait qu'à en gaspiller une.
-    if (on) {
-        pauseBlock(engine, now)
-        perforation()
-    }
+    if (on) band(R.color.kraft) { pauseBlock(engine, now) } else perforation()
 
     val missing = rights().filter { it.isNeeded && !it.isGiven }
     if (on && missing.isNotEmpty()) {
-        add(title(plural(missing.size, "droit manquant", "droits manquants")), top = 22)
+        add(heading(plural(missing.size, "droit manquant", "droits manquants"), R.drawable.st_cle), top = 22)
         add(text("${missing.joinToString(", ") { it.name.lowercase() }.replaceFirstChar { it.uppercase() }}. Sans ça, le blocage peut s'éteindre ou mal compter.", 17f), top = 6)
         add(button("Vérifier les droits", false) { (context as? MainActivity)?.openSettings() }, top = 14)
         perforation()
     }
 
-    add(title("Aujourd'hui"), top = 22)
+    add(heading("Aujourd'hui", R.drawable.st_telephone), top = 22)
     engine.guard.settings.apps.sortedBy { it.ordinal }.forEachIndexed { i, app ->
         val use = today.perApp[app] ?: AppUse()
-        add(line(app.label, "${plural(use.scrolls, "scroll")}, ${minutes(use.millis)} min"), top = if (i == 0) 12 else 8)
+        add(line(app.label, "${plural(use.scrolls, "scroll")}, ${minutes(use.millis)} min"), top = if (i == 0) 8 else 12)
+        add(Bar(context, ratio(use.scrolls, engine.guard.settings.scrollsPerDay)), top = 6, height = dp(10))
     }
-    add(line("Vidéos envoyées par tes potes", "${today.friendVideos}"), top = 8)
+    add(line("Vidéos envoyées par tes potes", "${today.friendVideos}"), top = 18)
     add(line("Fois où tu as renoncé", "${today.gatesDeclined}"), top = 8)
     if (Usage.isAllowed(context)) {
         add(line("Temps total, messages compris", "${minutes(engine.totalToday(context, now))} min"), top = 8)
@@ -63,7 +61,7 @@ fun Activity.todayPage(engine: Engine): Sheet = Sheet(this).apply {
     }
     perforation()
 
-    add(title("Ta semaine"), top = 22)
+    add(heading("Ta semaine", R.drawable.st_semaine), top = 22)
     val bars = (6L downTo 0).map { back ->
         val d = day.minusDays(back)
         val s = if (back == 0L) today else engine.store.day(d) ?: DayStats(d)
@@ -124,14 +122,15 @@ private fun Sheet.remaining(engine: Engine, today: DayStats, top: Int) {
     add(Counter(context, left, from = s.scrollsPerDay), top = top)
     add(context.title(if (left < 2) "scroll restant" else "scrolls restants", 30f), top = 2)
     add(context.text("sur ${s.scrollsPerDay} aujourd'hui, et encore $minutesLeft min", 17f), top = 6)
-    if (s.nightEnabled) add(context.text("Nuit fermée de ${clock(s.nightStart)} à ${clock(s.nightEnd)}", 17f), top = 2)
+    add(Leaves(context, ratio(left, s.scrollsPerDay)), top = 14, height = context.dp(24))
+    if (s.nightEnabled) add(context.text("Nuit fermée de ${clock(s.nightStart)} à ${clock(s.nightEnd)}", 17f), top = 12)
 }
 
-private fun Sheet.pauseBlock(engine: Engine, now: Long) {
+private fun LinearLayout.pauseBlock(engine: Engine, now: Long) {
     val guard = engine.guard
     if (guard.isPaused(now)) {
         val until = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(guard.pause!!.until))
-        add(context.title("En pause jusqu'à $until"), top = 22)
+        add(context.heading("En pause jusqu'à $until", R.drawable.st_tasse))
         add(context.text("Ça reprend aussi tout seul si tu quittes les applis plus de 2 minutes.", 17f), top = 6)
         add(
             context.button("Reprendre le blocage", true) {
@@ -145,7 +144,8 @@ private fun Sheet.pauseBlock(engine: Engine, now: Long) {
         val left = guard.pauseOffer(now).left
         val button = context.button("Mettre en pause", false) { context.startActivity(Intent(context, PauseActivity::class.java)) }
         button.setEnabledLook(left > 0)
-        add(button, top = 24)
+        add(context.heading("Besoin d'une pause ?", R.drawable.st_tasse))
+        add(button, top = 12)
         add(
             context.text(
                 if (left > 0) "${plural(left, "pause restante", "pauses restantes")} aujourd'hui" else "Plus de pause aujourd'hui",
