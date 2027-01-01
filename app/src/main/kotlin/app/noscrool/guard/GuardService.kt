@@ -60,7 +60,7 @@ class GuardService : AccessibilityService(), VeilActions {
 
     /** Tu viens d'allumer le service : la page de réglages sous tes yeux n'est pas une tentative de l'éteindre. */
     private var justTurnedOn = false
-    private var asked = false
+    private var askedAt = 0L
 
     private var lastRead = 0L
     private var lastTick = 0L
@@ -116,10 +116,7 @@ class GuardService : AccessibilityService(), VeilActions {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         // Allumé dans Android sans avoir lu à quoi ça sert : on ne regarde rien avant ton accord.
-        if (engine.store.agreedAt == 0L) {
-            if (!asked && screenOn) asked = open(Intent(this, AgreeActivity::class.java))
-            return
-        }
+        if (engine.store.agreedAt == 0L) return askAgreement(event)
         // Écran partagé : tu as touché l'autre moitié, ou changé leur taille.
         if (event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
             if (app == null && !OffSwitch.mayBeOn(pkg)) followBeside()
@@ -149,6 +146,14 @@ class GuardService : AccessibilityService(), VeilActions {
             }
             AccessibilityEvent.TYPE_VIEW_SCROLLED -> if (from == pkg) onScrolled(event)
         }
+    }
+
+    /** Revient à chaque ouverture d'une appli surveillée : raté une fois, le blocage resterait éteint sans que tu le saches. */
+    private fun askAgreement(event: AccessibilityEvent) {
+        if (!screenOn || event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        val now = SystemClock.elapsedRealtime()
+        val again = TargetApp.of(event.packageName?.toString()) != null && now - askedAt > ASK_AGAIN_MS
+        if ((askedAt == 0L || again) && open(Intent(this, AgreeActivity::class.java))) askedAt = now
     }
 
     private fun foreground(new: String) {
@@ -445,6 +450,7 @@ class GuardService : AccessibilityService(), VeilActions {
         private const val TICK_MS = 1_000L
         private const val READ_GAP_MS = 500L
         private const val SAVE_EVERY_MS = 10_000L
+        private const val ASK_AGAIN_MS = 30_000L
         private val OFF_SWITCH_CHECKS = listOf(250L, 700L, 1_600L)
         private const val SYSTEM_UI = "com.android.systemui"
         private const val INSTAGRAM = "com.instagram.android"
