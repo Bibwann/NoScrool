@@ -1,8 +1,8 @@
 # Changements
 
-## 1.3
+## Prochaine version
 
-- Première version publiée sur GitHub : à partir de la 1.2, l'appli se met à jour toute seule.
+- Sur Android 17, les mises à jour n'ont plus besoin d'être confirmées une par une.
 
 ## 1.2
 

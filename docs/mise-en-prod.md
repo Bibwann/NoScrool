@@ -11,14 +11,14 @@ Il y a deux versions de l'appli, avec le même identifiant `app.noscrool`.
 | Mises à jour | l'appli les installe elle-même | le Play Store |
 | Accès à internet | oui, GitHub seulement | non |
 | Arrêt pénible | dans l'appli et dans les réglages d'Android | dans l'appli seulement |
-| Version d'Android visée | 34 | 36 |
 
 Les différences viennent des règles de Google, pas d'un choix : voir [Ce que Google interdit](#ce-que-google-interdit). Pour passer d'une version à l'autre, il faut désinstaller, car le Play Store signe avec sa propre clé.
 
 ## Route 1 : toi et tes potes
 
-- [ ] Accepter de publier le code sur la branche `main` : ça crée la première version publique.
+- [x] Mettre le code sur la branche `main`.
 - [ ] Ajouter les deux secrets de signature au dépôt (voir [README](../README.md#mises-à-jour-automatiques)).
+- [ ] Lancer « Publier l'appli » dans l'onglet Actions, sur la branche `main` : ça crée la première version publique.
 - [ ] Garder la clé et son mot de passe en deux endroits. Sans elle, plus de mise à jour possible.
 - [ ] Déclarer l'appli à Google avant que la vérification arrive en France.
 

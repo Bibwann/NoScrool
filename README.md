@@ -49,6 +49,8 @@ Chaque push sur `main` lance [`release.yml`](.github/workflows/release.yml) : te
 | `KEYSTORE_BASE64` | la clé de signature encodée en base64 (`base64 -w0 noscrool.p12`) |
 | `KEYSTORE_PASSWORD` | son mot de passe |
 
+Ensuite, pour publier la première version : onglet Actions > « Publier l'appli » > Run workflow, en choisissant la branche `main`.
+
 Garde une copie de la clé et ne la mets jamais dans le dépôt, qui est public. Android refuse une mise à jour signée avec une autre clé : si tu la perds, il faudra désinstaller puis réinstaller l'appli, et tu perdras tes statistiques.
 
 ## Si la détection se trompe
