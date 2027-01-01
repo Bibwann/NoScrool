@@ -25,6 +25,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+          cache: gradle
 
       - name: Tests et lint
         run: ./gradlew check :app:lintPlayDebug
