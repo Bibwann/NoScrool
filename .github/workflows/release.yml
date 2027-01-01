@@ -16,7 +16,7 @@ jobs:
   release:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     permissions:
       contents: write
     steps:
@@ -30,7 +30,7 @@ jobs:
           java-version: 21
 
       - name: Tester
-        run: ./gradlew :core:test :app:testDebugUnitTest
+        run: ./gradlew check :app:lintPlayDebug
 
       - name: Préparer la clé de signature
         env:
@@ -47,17 +47,17 @@ jobs:
           NOSCROOL_KEYSTORE: ${{ runner.temp }}/noscrool.p12
           NOSCROOL_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
-          # 1 est réservé aux versions compilées à la main.
-          BUILD=$((GITHUB_RUN_NUMBER + 1))
+          # 1 à 10 sont réservés aux versions compilées à la main.
+          BUILD=$((GITHUB_RUN_NUMBER + 10))
           echo "BUILD=$BUILD" >> "$GITHUB_ENV"
-          ./gradlew :app:assembleRelease -Pnoscrool.build="$BUILD" -Pnoscrool.repo="$GITHUB_REPOSITORY"
+          ./gradlew :app:assembleDirectRelease :app:bundlePlayRelease -Pnoscrool.build="$BUILD" -Pnoscrool.repo="$GITHUB_REPOSITORY"
 
       - name: Publier
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="v1.$BUILD"
-          cp app/build/outputs/apk/release/app-release.apk NoScrool.apk
+          cp app/build/outputs/apk/direct/release/app-direct-release.apk NoScrool.apk
           jq -n \
             --argjson build "$BUILD" \
             --arg name "1.$BUILD" \
@@ -65,3 +65,9 @@ jobs:
             --arg sha256 "$(sha256sum NoScrool.apk | cut -d' ' -f1)" \
             '{build: $build, name: $name, apk: $apk, sha256: $sha256}' > update.json
           gh release create "$TAG" NoScrool.apk update.json --target "$GITHUB_SHA" --title "NoScrool 1.$BUILD" --generate-notes --latest
+
+      # À envoyer à la main dans la Play Console.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: play-store
+          path: app/build/outputs/bundle/playRelease/app-play-release.aab
