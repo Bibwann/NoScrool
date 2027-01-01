@@ -3,12 +3,14 @@ package app.noscrool
 import android.content.ComponentName
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Insets
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.view.View
 import android.view.View.MeasureSpec
 import android.view.ViewGroup
+import android.view.WindowInsets
 import android.widget.EditText
 import android.widget.TextView
 import app.noscrool.core.AppUse
@@ -22,10 +24,14 @@ import app.noscrool.guard.VeilActions
 import app.noscrool.guard.VeilInfo
 import app.noscrool.ui.children
 import app.noscrool.ui.healthPage
+import app.noscrool.ui.AgreeActivity
+import app.noscrool.ui.LegalActivity
 import app.noscrool.ui.MainActivity
 import app.noscrool.ui.OffActivity
 import app.noscrool.ui.PauseActivity
 import app.noscrool.ui.RollHeader
+import app.noscrool.ui.legalPage
+import app.noscrool.ui.openAccessibility
 import app.noscrool.ui.settingsPage
 import app.noscrool.ui.todayPage
 import org.junit.Assert.assertEquals
@@ -41,6 +47,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
 import java.time.Duration
+import java.time.LocalDate
+import java.time.ZoneId
 
 /**
  * Construit chaque écran avec des données. Avec SCREENSHOTS=dossier, enregistre aussi les images.
@@ -144,7 +152,8 @@ class ScreensTest {
 
     @Test
     fun `le blocage mene aux messages`() {
-        val until = System.currentTimeMillis()
+        // Demain 7 h : ces images servent aussi à la fiche du Play Store.
+        val until = LocalDate.now().plusDays(1).atTime(7, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         veil("bloque", Decision.Blocked(BlockReason.SCROLLS, until, false)).find("Aller à mes messages").performClick()
         veil("nuit", Decision.Blocked(BlockReason.NIGHT, until, false))
         veil("bloque-pote", Decision.Blocked(BlockReason.SCROLLS, until, true)).find("Retour à la conversation").performClick()
@@ -211,5 +220,42 @@ class ScreensTest {
 
         val pause = Robolectric.buildActivity(PauseActivity::class.java).setup().get()
         noBrokenWord(shot("grand-pause", pause.findViewById<ViewGroup>(android.R.id.content).getChildAt(0), 2400))
+    }
+
+    @Test
+    fun `l'accessibilite n'est demandee qu'apres un accord`() {
+        fun next() = shadowOf(activity).nextStartedActivity
+        activity.openAccessibility()
+        assertEquals(AgreeActivity::class.java.name, next().component?.className)
+
+        val ask = Robolectric.buildActivity(AgreeActivity::class.java).setup().get()
+        val page = ask.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
+        shot("accord", page, 2400)
+        page.find("J’accepte").performClick()
+        assertEquals(Settings.ACTION_ACCESSIBILITY_SETTINGS, shadowOf(ask).nextStartedActivity.action)
+
+        activity.openAccessibility()
+        assertEquals(Settings.ACTION_ACCESSIBILITY_SETTINGS, next().action)
+    }
+
+    @Test
+    fun `les textes legaux s'affichent sans restes de Markdown`() {
+        LegalActivity.Page.entries.forEach { page ->
+            val sheet = shot("legal-${page.name.lowercase()}", activity.legalPage(page))
+            assertTrue(texts(sheet).size > 5)
+            texts(sheet).forEach { t -> listOf("**", "](", "# ", "`").forEach { assertFalse("${page.file} : ${t.text}", it in t.text) } }
+        }
+    }
+
+    @Test
+    fun `l'appli s'ecarte des barres du systeme`() {
+        val home = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val root = home.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as ViewGroup
+        root.dispatchApplyWindowInsets(
+            WindowInsets.Builder().setInsets(WindowInsets.Type.systemBars(), Insets.of(0, 90, 0, 60)).build(),
+        )
+        assertEquals(90, root.paddingTop)
+        assertEquals("la barre d'onglets passe sous la navigation", 60, root.children.last().paddingBottom)
+        shot("bords", root, 2400)
     }
 }

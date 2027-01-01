@@ -10,11 +10,13 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
+import android.os.Build
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.WindowInsets
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -131,6 +133,21 @@ fun <T : View> LinearLayout.add(view: T, top: Int = 0, width: Int = MATCH_PARENT
 fun View.setEnabledLook(enabled: Boolean, dim: Float = 0.45f) {
     isEnabled = enabled
     alpha = if (enabled) 1f else dim
+}
+
+/**
+ * Depuis Android 15, l'appli dessine sous les barres du système : on s'en écarte.
+ * @param bottom ce qui touche le bas de l'écran, pour que sa couleur continue sous la barre de navigation
+ */
+fun <T : View> T.fitBars(bottom: View): T = apply {
+    val under = bottom.paddingBottom
+    setOnApplyWindowInsetsListener { _, insets ->
+        if (Build.VERSION.SDK_INT < 30) return@setOnApplyWindowInsetsListener insets
+        val b = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
+        setPadding(b.left, b.top, b.right, 0)
+        bottom.setPadding(bottom.paddingLeft, bottom.paddingTop, bottom.paddingRight, under + b.bottom)
+        WindowInsets.CONSUMED
+    }
 }
 
 fun plural(n: Int, one: String, many: String = one + "s"): String = "$n ${if (n < 2) one else many}"

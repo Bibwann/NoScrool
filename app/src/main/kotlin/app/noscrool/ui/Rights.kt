@@ -1,7 +1,6 @@
 package app.noscrool.ui
 
 import android.Manifest
-import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -9,6 +8,8 @@ import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import app.noscrool.Edition
+import app.noscrool.Engine
 import app.noscrool.R
 import app.noscrool.Usage
 import app.noscrool.guard.GuardService
@@ -19,11 +20,8 @@ import app.noscrool.guard.GuardService
  */
 class Right(val name: String, val why: String, val isGiven: Boolean, val isNeeded: Boolean, val give: () -> Unit)
 
-@SuppressLint("BatteryLife") // appli personnelle : c'est le droit qui évite que le téléphone coupe le blocage
 fun Activity.rights(): List<Right> {
-    fun go(action: String, aboutMe: Boolean = true) {
-        val intent = Intent(action)
-        if (aboutMe) intent.data = Uri.parse("package:$packageName")
+    fun go(intent: Intent) {
         // Certaines marques n'ont pas la page directe.
         runCatching { startActivity(intent) }.onFailure { startActivity(Intent(Settings.ACTION_SETTINGS)) }
     }
@@ -31,26 +29,27 @@ fun Activity.rights(): List<Right> {
         Right(
             "Accessibilité", "Pour voir quel écran est ouvert et poser le blocage.",
             GuardService.isEnabled(this), isNeeded = true,
-        ) { go(Settings.ACTION_ACCESSIBILITY_SETTINGS, aboutMe = false) },
+        ) { openAccessibility() },
         Right(
             "Batterie sans limite", "Sinon ton téléphone peut éteindre le blocage au bout de quelques heures.",
             getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName), isNeeded = true,
-        ) { go(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS) },
+        ) { go(Edition.batteryRequest(this)) },
         Right(
             "Temps d'utilisation", "Pour vérifier ton vrai temps, et voir ce qui passe quand le blocage est éteint.",
             Usage.isAllowed(this), isNeeded = true,
-        ) { go(Settings.ACTION_USAGE_ACCESS_SETTINGS) },
+        ) { go(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.parse("package:$packageName"))) },
         Right(
             "Notifications", "Facultatif. Pour te prévenir si le blocage s'est éteint.",
             Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED,
             isNeeded = false,
         ) { if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 0) },
-        Right(
-            "Installer des applis", "Facultatif. Pour que NoScrool se mette à jour tout seul.",
-            packageManager.canRequestPackageInstalls(), isNeeded = false,
-        ) { go(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES) },
-    )
+    ) + Edition.rights(this)
 }
+
+/** L'accessibilité donne un accès large à l'écran : on explique d'abord à quoi elle sert, une fois. */
+fun Activity.openAccessibility() = startActivity(
+    if (Engine.get(this).store.agreedAt == 0L) Intent(this, AgreeActivity::class.java) else Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS),
+)
 
 /** @param first la liste ouvre la page : elle prend le grand titre. */
 fun Activity.rightsList(sheet: Sheet, first: Boolean) = with(sheet) {

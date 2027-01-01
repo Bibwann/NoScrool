@@ -107,4 +107,12 @@ class EngineTest {
         assertEquals(Settings.SOFT, engine.guard.settings)
         assertEquals(phone, store.zone)
     }
+
+    @Test
+    fun `les jours de plus de 90 jours sont oublies, meme apres une longue absence`() {
+        val today = LocalDate.of(2027, 6, 1)
+        listOf(200L, 90L, 89L, 1L).forEach { store.save(DayStats(today.minusDays(it))) }
+        store.forgetOld(today)
+        assertEquals(listOf(null, null, 89L, 1L), listOf(200L, 90L, 89L, 1L).map { back -> store.day(today.minusDays(back))?.let { back } })
+    }
 }

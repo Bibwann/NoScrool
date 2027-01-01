@@ -3,6 +3,7 @@ package app.noscrool
 import android.content.Context
 import android.content.SharedPreferences
 import app.noscrool.core.AppUse
+import app.noscrool.core.ClockAnchor
 import app.noscrool.core.DayStats
 import app.noscrool.core.Pause
 import app.noscrool.core.Settings
@@ -47,6 +48,16 @@ class Store(context: Context) {
         get() = prefs.getLong("zoneChangeAt", 0)
         set(value) = prefs.edit().putLong("zoneChangeAt", value).apply()
 
+    /** Dernière heure sûre, voir [PhoneClock]. */
+    var clockAnchor: ClockAnchor?
+        get() = read("clock")?.let { ClockAnchor(it.getLong("time"), it.getLong("uptime"), it.getInt("boot")) }
+        set(value) = write("clock", value?.let { JSONObject().put("time", it.time).put("uptime", it.uptime).put("boot", it.boot) })
+
+    /** Quand tu as accepté ce que l'appli lit à l'écran. 0 = pas encore. */
+    var agreedAt: Long
+        get() = prefs.getLong("agreedAt", 0)
+        set(value) = prefs.edit().putLong("agreedAt", value).apply()
+
     /** Dernier signe de vie du blocage. 0 = jamais allumé. */
     var aliveAt: Long
         get() = prefs.getLong("aliveAt", 0)
@@ -69,9 +80,13 @@ class Store(context: Context) {
 
     fun day(day: LocalDate): DayStats? = read(dayKey(day))?.let { statsOf(day, it) }
 
-    fun save(stats: DayStats) {
-        write(dayKey(stats.day), stats.json())
-        prefs.edit().remove(dayKey(stats.day.minusDays(KEEP_DAYS))).apply()
+    fun save(stats: DayStats) = write(dayKey(stats.day), stats.json())
+
+    /** Efface les jours trop anciens, même si l'appli n'a pas tourné entre-temps. */
+    fun forgetOld(today: LocalDate) {
+        val oldest = today.minusDays(KEEP_DAYS).toEpochDay()
+        val old = prefs.all.keys.filter { key -> key.startsWith(DAY) && key.removePrefix(DAY).toLong() <= oldest }
+        if (old.isNotEmpty()) prefs.edit().apply { old.forEach(::remove) }.apply()
     }
 
     /** Jours terminés où l'appli tournait, du plus ancien au plus récent. Le jour d'installation est incomplet. */
@@ -80,7 +95,7 @@ class Store(context: Context) {
         return (days downTo 1).map { today.minusDays(it) }.filter { it > first }.mapNotNull(::day)
     }
 
-    private fun dayKey(day: LocalDate) = "day:${day.toEpochDay()}"
+    private fun dayKey(day: LocalDate) = "$DAY${day.toEpochDay()}"
 
     private fun read(key: String): JSONObject? =
         prefs.getString(key, null)?.let { runCatching { JSONObject(it) }.getOrNull() }
@@ -91,6 +106,7 @@ class Store(context: Context) {
 
     private companion object {
         const val KEEP_DAYS = 90L
+        const val DAY = "day:"
 
         fun Settings.json(): JSONObject = JSONObject()
             .put("scrollsPerDay", scrollsPerDay)
@@ -105,6 +121,7 @@ class Store(context: Context) {
             .put("apps", JSONArray(apps.map { it.name }))
             .put("limitFeed", limitFeed)
             .put("limitExplore", limitExplore)
+            .put("limitWeb", limitWeb)
             .put("lock", lock)
 
         fun settingsOf(j: JSONObject): Settings {
@@ -124,6 +141,7 @@ class Store(context: Context) {
                 } ?: d.apps,
                 limitFeed = j.optBoolean("limitFeed", d.limitFeed),
                 limitExplore = j.optBoolean("limitExplore", d.limitExplore),
+                limitWeb = j.optBoolean("limitWeb", d.limitWeb),
                 lock = j.optBoolean("lock", d.lock),
             )
         }

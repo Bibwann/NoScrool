@@ -14,13 +14,28 @@ android {
     defaultConfig {
         applicationId = "app.noscrool"
         minSdk = 29
-        // 34 et pas plus : à partir de 35, Android refuse de couper le son des autres applis
-        // quand l'écran de blocage s'affiche.
-        targetSdk = 34
         versionCode = build
         versionName = "1.$build"
         buildConfigField("String", "REPO", "\"${providers.gradleProperty("noscrool.repo").get()}\"")
     }
+
+    flavorDimensions += "store"
+    productFlavors {
+        create("direct") {
+            dimension = "store"
+            // 34 et pas plus : à partir de 35, Android refuse de couper le son des autres applis
+            // quand l'écran de blocage s'affiche.
+            targetSdk = 34
+        }
+        create("play") {
+            dimension = "store"
+            // Exigé par le Play Store pour toute nouvelle appli.
+            targetSdk = 36
+        }
+    }
+
+    // Les textes légaux affichés dans l'appli sont ceux du dépôt.
+    sourceSets["main"].assets.srcDir("../docs/legal")
 
     buildFeatures { buildConfig = true }
 
@@ -45,7 +60,7 @@ android {
     }
 
     lint {
-        // Appli perso installée hors Play Store.
+        // La version directe garde volontairement une cible plus ancienne. L'appli n'existe qu'en français.
         disable += setOf("OldTargetApi", "ExpiredTargetSdkVersion", "SetTextI18n", "HardcodedText")
     }
 

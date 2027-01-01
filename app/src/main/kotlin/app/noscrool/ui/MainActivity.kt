@@ -40,8 +40,8 @@ class MainActivity : Activity() {
         setContentView(
             column().apply {
                 add(scroll, height = 0, weight = 1f)
-                add(tabs, height = dp(60))
-            },
+                add(tabs)
+            }.fitBars(tabs),
         )
         render()
         if (state == null) unroll(first = true)
@@ -98,7 +98,7 @@ class MainActivity : Activity() {
                     }
                 }
             }
-            tabs.add(tab, width = 0, height = MATCH_PARENT, weight = 1f)
+            tabs.add(tab, width = 0, height = dp(60), weight = 1f)
         }
     }
 

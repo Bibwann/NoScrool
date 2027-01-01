@@ -33,7 +33,7 @@ class PauseActivity : Activity() {
             add(title(title, 42f, R.color.on_wall))
             views.forEach { (v, top) -> add(v, top) }
         }
-        setContentView(poster(picture, words))
+        setContentView(poster(picture, words).fitBars(words))
     }
 
     private fun say(value: String) = text(value, 18f, R.color.on_wall)
@@ -109,7 +109,7 @@ class PauseActivity : Activity() {
         finish()
     }
 
-    private fun now() = System.currentTimeMillis()
+    private fun now() = engine.now()
 
     companion object {
         const val RETURN_TO = "returnTo"

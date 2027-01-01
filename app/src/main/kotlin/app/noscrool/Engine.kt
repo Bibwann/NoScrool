@@ -9,7 +9,11 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 /** L'état partagé entre le service qui bloque et l'interface. À utiliser depuis le thread principal. */
-class Engine(val store: Store, private val phoneZone: () -> ZoneId = ZoneId::systemDefault) {
+class Engine(
+    val store: Store,
+    private val clock: () -> Long = System::currentTimeMillis,
+    private val phoneZone: () -> ZoneId = ZoneId::systemDefault,
+) {
     private var zone: ZoneId = store.zone ?: phoneZone().also { store.zone = it }
     val guard: Guard
 
@@ -17,22 +21,27 @@ class Engine(val store: Store, private val phoneZone: () -> ZoneId = ZoneId::sys
     var busy = false
 
     init {
-        val now = System.currentTimeMillis()
+        val now = now()
         val day = Day.of(now, zone)
         store.firstDay(day)
+        store.forgetOld(day)
         guard = Guard({ zone }, store.settings, store.day(day) ?: DayStats(day), store.pause) { old, new ->
             store.save(old)
+            store.forgetOld(new)
             store.day(new) ?: DayStats(new)
         }
         refresh(now)
     }
 
-    fun day(now: Long = System.currentTimeMillis()): LocalDate = Day.of(now, zone)
+    /** L'heure qui fait foi pour le quota, la nuit et les pauses. */
+    fun now(): Long = clock()
 
-    fun today(now: Long = System.currentTimeMillis()): DayStats = guard.roll(now)
+    fun day(now: Long = now()): LocalDate = Day.of(now, zone)
+
+    fun today(now: Long = now()): DayStats = guard.roll(now)
 
     /** Suit les changements de fuseau et de jour : applique les réglages assouplis quand leur jour est arrivé. */
-    fun refresh(now: Long = System.currentTimeMillis()) {
+    fun refresh(now: Long = now()) {
         followZone(now)
         val (wanted, from) = store.pending ?: return
         if (day(now) < from) return
@@ -59,7 +68,7 @@ class Engine(val store: Store, private val phoneZone: () -> ZoneId = ZoneId::sys
     /** Ce que l'utilisateur a demandé, même si une partie n'arrive que demain. */
     val wanted: Settings get() = store.pending?.first ?: guard.settings
 
-    fun request(wanted: Settings, now: Long = System.currentTimeMillis()) {
+    fun request(wanted: Settings, now: Long = now()) {
         val today = day(now)
         val current = if (today == store.firstDay(today)) wanted else guard.settings.tightenedBy(wanted)
         store.settings = current
@@ -67,23 +76,26 @@ class Engine(val store: Store, private val phoneZone: () -> ZoneId = ZoneId::sys
         guard.settings = current
     }
 
-    fun save(now: Long = System.currentTimeMillis()) {
+    fun save(now: Long = now()) {
         store.save(guard.roll(now))
         store.pause = guard.pause
     }
 
     /** Temps passé aujourd'hui dans les applis depuis le dernier signe de vie du blocage. */
-    fun unguardedSince(context: Context, now: Long = System.currentTimeMillis()): Long =
+    fun unguardedSince(context: Context, now: Long = now()): Long =
         if (store.aliveAt == 0L) 0 else Usage.millis(context, maxOf(store.aliveAt, Day.start(now, zone)), now)
 
     /** Temps total dans les applis aujourd'hui, messages et vidéos normales compris. */
-    fun totalToday(context: Context, now: Long = System.currentTimeMillis()): Long =
+    fun totalToday(context: Context, now: Long = now()): Long =
         Usage.millis(context, Day.start(now, zone), now)
 
     companion object {
         private var instance: Engine? = null
 
         fun get(context: Context): Engine =
-            instance ?: Engine(Store(context.applicationContext)).also { instance = it }
+            instance ?: context.applicationContext.let { app ->
+                val store = Store(app)
+                Engine(store, PhoneClock(app, store)::now).also { instance = it }
+            }
     }
 }

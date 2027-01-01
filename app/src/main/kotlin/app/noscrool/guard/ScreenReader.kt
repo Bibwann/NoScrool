@@ -6,11 +6,12 @@ import android.view.accessibility.AccessibilityNodeInfo
 import app.noscrool.core.ScreenClassifier
 import app.noscrool.core.ScreenSnapshot
 import app.noscrool.core.TargetApp
+import app.noscrool.core.Web
 
 /**
  * @param window place de l'appli à l'écran : une moitié seulement en écran partagé
  * @param tabsTop haut de la barre d'onglets, pour la laisser accessible sous l'écran de blocage
- * @param searchBottom bas de la barre de recherche, idem
+ * @param searchBottom bas de la barre de recherche ou d'adresse, idem
  * @param storiesBottom bas de la rangée de stories, idem
  * @param messages bouton qui mène aux messages
  */
@@ -45,6 +46,37 @@ object ScreenReader {
             for (i in 0 until node.childCount) node.getChild(i)?.let(queue::add)
         }
         return found
+    }
+
+    /** @param text l'adresse, ou null si elle est en cours de saisie */
+    class AddressBar(val text: String?, val place: Rect)
+
+    /** La barre d'adresse d'un navigateur. Ne descend jamais dans la page web. */
+    fun addressBar(root: AccessibilityNodeInfo): AddressBar? {
+        val queue = ArrayDeque(listOf(root))
+        var seen = 0
+        while (queue.isNotEmpty() && seen++ < MAX_NODES) {
+            val node = queue.removeFirst()
+            if (node.className?.contains("WebView") == true) continue
+            if (node.isVisibleToUser) {
+                val typing = node.isEditable && node.isFocused
+                val text = listOfNotNull(node.text, node.contentDescription).map { it.toString() }.firstOrNull(Web::isAddress)
+                if (typing || text != null) return AddressBar(text.takeIf { !typing }, Rect().also(node::getBoundsInScreen))
+            }
+            for (i in 0 until node.childCount) node.getChild(i)?.let(queue::add)
+        }
+        return null
+    }
+
+    /** Navigateur : on laisse la barre d'adresse libre, en haut ou en bas, pour pouvoir partir. */
+    fun readWeb(root: AccessibilityNodeInfo, app: TargetApp, address: Rect?): ScreenRead {
+        val screen = Rect().also(root::getBoundsInScreen)
+        val onTop = address != null && address.centerY() < screen.centerY()
+        return ScreenRead(
+            ScreenSnapshot(app), screen,
+            tabsTop = address?.top?.takeIf { !onTop }, searchBottom = address?.bottom?.takeIf { onTop },
+            storiesBottom = null, messages = null,
+        )
     }
 
     fun read(root: AccessibilityNodeInfo, app: TargetApp, activity: String?): ScreenRead {
@@ -101,7 +133,7 @@ object ScreenReader {
         }
 
         return ScreenRead(
-            ScreenSnapshot(app, activity, ids, selectedIds, selectedLabels, pager),
+            ScreenSnapshot(app, activity, ids, selectedIds, selectedLabels, pager, lite = root.packageName?.endsWith(".lite") == true),
             screen, tabsTop, searchBottom, storiesBottom, messages,
         )
     }

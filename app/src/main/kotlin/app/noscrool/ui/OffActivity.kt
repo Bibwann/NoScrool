@@ -25,7 +25,8 @@ import app.noscrool.guard.GuardService
  * Toujours faisable jusqu'au bout. Quitter l'écran remet tout à zéro.
  */
 class OffActivity : Activity() {
-    private val store by lazy { Engine.get(this).store }
+    private val engine by lazy { Engine.get(this) }
+    private val store get() = engine.store
     private val handler = Handler(Looper.getMainLooper())
 
     override fun onCreate(state: Bundle?) {
@@ -65,7 +66,7 @@ class OffActivity : Activity() {
                 setBackgroundColor(getColor(R.color.wall))
                 add(roll, height = 0, weight = 1f)
                 add(words)
-            },
+            }.fitBars(words),
         )
     }
 
@@ -120,7 +121,7 @@ class OffActivity : Activity() {
     }
 
     private fun turnOff() {
-        store.offAt = System.currentTimeMillis()
+        store.offAt = engine.now()
         store.offCount += 1
         GuardService.running?.disableSelf()
         currentFocus?.clearFocus()
@@ -143,7 +144,7 @@ class OffActivity : Activity() {
 
     private fun show(picture: Int, words: LinearLayout) {
         handler.removeCallbacksAndMessages(null)
-        setContentView(poster(picture, words))
+        setContentView(poster(picture, words).fitBars(words))
     }
 
     companion object {

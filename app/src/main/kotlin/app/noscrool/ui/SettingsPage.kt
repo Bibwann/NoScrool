@@ -5,19 +5,18 @@ import android.app.TimePickerDialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
-import android.net.Uri
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.Toast
 import app.noscrool.BuildConfig
+import app.noscrool.Edition
 import app.noscrool.Engine
 import app.noscrool.R
 import app.noscrool.core.Settings
 import app.noscrool.core.TargetApp
 import app.noscrool.guard.Diagnostic
 import app.noscrool.guard.GuardService
-import app.noscrool.update.Updater
 
 fun MainActivity.settingsPage(engine: Engine): Sheet = Sheet(this).apply {
     val s = engine.wanted
@@ -47,7 +46,7 @@ fun MainActivity.settingsPage(engine: Engine): Sheet = Sheet(this).apply {
             listOf("Strict" to Settings.STRICT, "Conseillé" to Settings.RECOMMENDED, "Doux" to Settings.SOFT)
                 .forEachIndexed { i, (name, preset) ->
                     val kept = preset.copy(
-                        apps = s.apps, limitFeed = s.limitFeed, limitExplore = s.limitExplore, lock = s.lock,
+                        apps = s.apps, limitFeed = s.limitFeed, limitExplore = s.limitExplore, limitWeb = s.limitWeb, lock = s.lock,
                         nightEnabled = s.nightEnabled, nightStart = s.nightStart, nightEnd = s.nightEnd,
                     )
                     val b = button(name, primary = s == kept) { change(kept) }
@@ -82,10 +81,13 @@ fun MainActivity.settingsPage(engine: Engine): Sheet = Sheet(this).apply {
         add(toggle("Fil d'accueil Instagram", s.limitFeed) { change(s.copy(limitFeed = it)) })
         add(toggle("Explorer Instagram", s.limitExplore) { change(s.copy(limitExplore = it)) })
     }
+    add(toggle("Les mêmes sites dans le navigateur", s.limitWeb) { change(s.copy(limitWeb = it)) })
 
-    perforation()
-    add(title("Mises à jour"), top = 22)
-    add(updates(), top = 6)
+    Edition.updates(this@settingsPage)?.let {
+        perforation()
+        add(title("Mises à jour"), top = 22)
+        add(it, top = 6)
+    }
 
     perforation()
     add(title("Ça bloque mal ?"), top = 22)
@@ -101,7 +103,7 @@ fun MainActivity.settingsPage(engine: Engine): Sheet = Sheet(this).apply {
     add(toggle("Rendre l'arrêt pénible", s.lock) { change(s.copy(lock = it)) }, top = 6)
     add(
         text(
-            if (s.lock) "Il faut vider tout un rouleau au doigt, puis recopier une phrase. Pareil si tu passes par les réglages d'Android. Chaque fois, le rouleau s'allonge."
+            if (s.lock) "Il faut vider tout un rouleau au doigt, puis recopier une phrase. ${if (Edition.GUARDS_SETTINGS) "Pareil si tu passes par les réglages d'Android. " else ""}Chaque fois, le rouleau s'allonge."
             else "Un simple bouton suffit, ici ou dans les réglages d'Android.",
             17f,
         ),
@@ -111,13 +113,26 @@ fun MainActivity.settingsPage(engine: Engine): Sheet = Sheet(this).apply {
         button("Éteindre", false) {
             if (engine.guard.settings.lock) startActivity(Intent(context, OffActivity::class.java))
             else {
-                engine.store.offAt = System.currentTimeMillis()
+                engine.store.offAt = engine.now()
                 GuardService.running?.disableSelf()
                 window.decorView.postDelayed({ render() }, 500)
             }
         }.apply { setEnabledLook(GuardService.isEnabled(context)) },
         top = 14,
     )
+
+    perforation()
+    add(title("À propos"), top = 22)
+    add(
+        text(
+            "Version ${BuildConfig.VERSION_NAME}. NoScrool n'est lié ni à Instagram, ni à TikTok, ni à YouTube. Ce n'est pas un dispositif médical.",
+            17f,
+        ),
+        top = 6,
+    )
+    LegalActivity.Page.entries.forEachIndexed { i, page ->
+        add(link(page.label) { startActivity(LegalActivity.open(context, page)) }, top = if (i == 0) 6 else 0, width = LinearLayout.LayoutParams.WRAP_CONTENT)
+    }
 }
 
 private fun Activity.bigText() = resources.configuration.fontScale > 1.15f
@@ -159,39 +174,6 @@ private fun Activity.time(label: String, value: Int, set: (Int) -> Unit): View =
     pick.contentDescription = "$label : ${clock(value)}, modifier"
     pick.minHeight = dp(48)
     add(pick, width = LinearLayout.LayoutParams.WRAP_CONTENT)
-}
-
-private fun MainActivity.updates(): View = column().apply {
-    val status = text("Version ${BuildConfig.VERSION_NAME}. ${Updater.lastStatus(context)}", 17f)
-    add(status)
-    if (!packageManager.canRequestPackageInstalls()) {
-        add(
-            text("Autorise NoScrool à installer des applis pour qu'il se mette à jour tout seul.", 17f),
-            top = 6,
-        )
-        add(
-            button("Autoriser", true) {
-                startActivity(
-                    Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")),
-                )
-            },
-            top = 12,
-        )
-    } else {
-        add(
-            button("Chercher une mise à jour", false) { v ->
-                v.setEnabledLook(false)
-                status.text = "Recherche en cours…"
-                Updater.run(context) { result ->
-                    runOnUiThread {
-                        status.text = "Version ${BuildConfig.VERSION_NAME}. $result"
-                        v.setEnabledLook(true)
-                    }
-                }
-            },
-            top = 12,
-        )
-    }
 }
 
 private fun MainActivity.diagnostic(): View = column().apply {

@@ -18,7 +18,7 @@ import app.noscrool.ui.MainActivity
 /** Vérifie que le blocage est toujours allumé. Certains téléphones éteignent les services sans prévenir. */
 class WatchJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
-        check(this, System.currentTimeMillis())
+        check(this, Engine.get(this).now())
         return false
     }
 

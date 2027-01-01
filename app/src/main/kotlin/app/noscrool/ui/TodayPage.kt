@@ -24,7 +24,7 @@ fun Engine.used(): Float {
 }
 
 fun Activity.todayPage(engine: Engine): Sheet = Sheet(this).apply {
-    val now = System.currentTimeMillis()
+    val now = engine.now()
     val today = engine.today(now)
     val day = engine.day(now)
 
@@ -84,13 +84,13 @@ fun Activity.todayPage(engine: Engine): Sheet = Sheet(this).apply {
 private fun Activity.crashed(sheet: Sheet) = with(sheet) {
     add(title("Le blocage ne répond pas", 30f))
     add(text("Il redémarre tout seul après une mise à jour. Si ce message reste, décoche puis recoche NoScrool dans Accessibilité.", 17f), top = 8)
-    add(button("Ouvrir Accessibilité", true) { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }, top = 16)
+    add(button("Ouvrir Accessibilité", true) { openAccessibility() }, top = 16)
 }
 
 private fun Activity.setup(sheet: Sheet) = with(sheet) {
     add(title("Le blocage est éteint", 30f))
     add(text("Dans Accessibilité, ouvre NoScrool (parfois rangé dans « Applis installées ») et active-le.", 17f), top = 8)
-    add(button("Ouvrir Accessibilité", true) { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }, top = 16)
+    add(button("Ouvrir Accessibilité", true) { openAccessibility() }, top = 16)
     add(
         text(
             "Android affiche « Paramètre restreint » ? Dans les infos de l'appli, touche les trois points en haut à droite, " +

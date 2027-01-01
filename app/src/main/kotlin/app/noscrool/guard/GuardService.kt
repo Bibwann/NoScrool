@@ -17,6 +17,7 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import android.view.inputmethod.InputMethodManager
+import app.noscrool.Edition
 import app.noscrool.Engine
 import app.noscrool.R
 import app.noscrool.core.Decision
@@ -25,6 +26,9 @@ import app.noscrool.core.ScreenClassifier
 import app.noscrool.core.Surface
 import app.noscrool.core.SwipeCounter
 import app.noscrool.core.TargetApp
+import app.noscrool.core.Web
+import app.noscrool.core.WebPage
+import app.noscrool.ui.AgreeActivity
 import app.noscrool.ui.OffActivity
 import app.noscrool.ui.PauseActivity
 import kotlin.math.abs
@@ -41,6 +45,13 @@ class GuardService : AccessibilityService(), VeilActions {
     private var app: TargetApp? = null
     private var activity: String? = null
     private var surface = Surface.OTHER
+
+    /** La page ouverte dans le navigateur, si c'est un des trois sites. */
+    private var web: WebPage? = null
+    private var webScrollY = 0
+
+    /** Tu écris une adresse : les suggestions du navigateur recouvrent la page. */
+    private var typing = false
     private var read: ScreenRead? = null
     private var screenOn = true
 
@@ -49,6 +60,7 @@ class GuardService : AccessibilityService(), VeilActions {
 
     /** Tu viens d'allumer le service : la page de réglages sous tes yeux n'est pas une tentative de l'éteindre. */
     private var justTurnedOn = false
+    private var asked = false
 
     private var lastRead = 0L
     private var lastTick = 0L
@@ -59,7 +71,9 @@ class GuardService : AccessibilityService(), VeilActions {
     private val tick = object : Runnable {
         override fun run() {
             tick()
-            handler.postDelayed(this, TICK_MS)
+            // tick() a pu changer d'appli, et donc relancer ou arrêter le minuteur.
+            handler.removeCallbacks(this)
+            if (app != null && screenOn) handler.postDelayed(this, TICK_MS)
         }
     }
     private val lateRefresh = Runnable { refresh() }
@@ -84,7 +98,7 @@ class GuardService : AccessibilityService(), VeilActions {
         running = this
         justTurnedOn = true
         countUnguarded()
-        rootInActiveWindow?.packageName?.let { foreground(it.toString()) }
+        if (engine.store.agreedAt != 0L) rootInActiveWindow?.packageName?.let { foreground(it.toString()) }
         save()
     }
 
@@ -101,6 +115,11 @@ class GuardService : AccessibilityService(), VeilActions {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
+        // Allumé dans Android sans avoir lu à quoi ça sert : on ne regarde rien avant ton accord.
+        if (engine.store.agreedAt == 0L) {
+            if (!asked && screenOn) asked = open(Intent(this, AgreeActivity::class.java))
+            return
+        }
         // Écran partagé : tu as touché l'autre moitié, ou changé leur taille.
         if (event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
             if (app == null && !OffSwitch.mayBeOn(pkg)) followBeside()
@@ -117,14 +136,14 @@ class GuardService : AccessibilityService(), VeilActions {
                 if (!target && !OffSwitch.mayBeOn(from) && followBeside()) return
                 foreground(from)
                 if (isActivity) activity = event.className.toString()
-                if (target) return refresh()
+                if (target || onWeb()) return refresh()
                 checkOffSwitch()
                 // La page finit de s'afficher après l'évènement, et une page fixe n'en envoie pas d'autre.
                 OFF_SWITCH_CHECKS.forEach { handler.postDelayed(::checkOffSwitch, it) }
             }
 
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> when {
-                from == pkg -> if (app != null) refreshSoon() else checkOffSwitch()
+                from == pkg -> if (app != null || onWeb()) refreshSoon() else checkOffSwitch()
                 // Écran partagé avec les réglages : tu es repassé sur la vidéo.
                 TargetApp.of(from) != null && rootInActiveWindow?.packageName?.toString() == from -> foreground(from)
             }
@@ -139,6 +158,8 @@ class GuardService : AccessibilityService(), VeilActions {
         activity = null
         surface = Surface.OTHER
         read = null
+        web = null
+        typing = false
         guard.onForeground(now(), new)
         if (!OffSwitch.mayBeOn(new)) justTurnedOn = false
         settle()
@@ -149,7 +170,16 @@ class GuardService : AccessibilityService(), VeilActions {
     private fun visibleRoot(): AccessibilityNodeInfo? {
         val active = rootInActiveWindow
         val name = active?.packageName?.toString()
-        return if (TargetApp.of(name) != null || OffSwitch.mayBeOn(name)) active else beside() ?: active
+        return if (active != null && watched(active) || OffSwitch.mayBeOn(name)) active else beside() ?: active
+    }
+
+    /** Une appli surveillée, ou un navigateur ouvert sur un des trois sites. */
+    private fun watched(root: AccessibilityNodeInfo): Boolean {
+        val name = root.packageName?.toString()
+        if (TargetApp.of(name) != null) return true
+        if (!guard.settings.limitWeb || !Web.isBrowser(name)) return false
+        val bar = ScreenReader.addressBar(root) ?: return name == pkg && web != null
+        return bar.text?.let(Web::page) != null
     }
 
     /** @return vrai si une appli surveillée est encore visible à côté : c'est elle qui compte. */
@@ -167,17 +197,19 @@ class GuardService : AccessibilityService(), VeilActions {
             val box = w.box()
             val shared = apps.any { it.id != w.id && !Rect.intersects(it.box(), box) }
             val covered = apps.any { it.layer > w.layer && it.box().contains(box.centerX(), box.centerY()) }
-            if (shared && !covered) w.root?.takeIf { TargetApp.of(it.packageName?.toString()) != null } else null
+            if (shared && !covered) w.root?.takeIf(::watched) else null
         }
     }
 
     private fun settle() {
         if (app != null) return watch()
         rest()
-        if (locks()) listen(AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
+        if (locks() || onWeb()) listen(QUIET or AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
     }
 
-    private fun locks() = guard.settings.lock && !justTurnedOn && OffSwitch.mayBeOn(pkg)
+    private fun onWeb() = guard.settings.limitWeb && Web.isBrowser(pkg)
+
+    private fun locks() = Edition.GUARDS_SETTINGS && guard.settings.lock && !justTurnedOn && OffSwitch.mayBeOn(pkg)
 
     /** Dans les réglages d'Android, sur la page qui éteint ou désinstalle NoScrool : on propose d'abord de rester. */
     private fun checkOffSwitch() {
@@ -230,6 +262,7 @@ class GuardService : AccessibilityService(), VeilActions {
         // Volet de notifications, clavier... : on garde l'état en cours.
         if (current == SYSTEM_UI || current in keyboards || current == packageName) return
         foreground(current)
+        if (onWeb()) return refreshWeb(root)
         val app = app ?: return
         lastRead = SystemClock.elapsedRealtime()
 
@@ -245,14 +278,47 @@ class GuardService : AccessibilityService(), VeilActions {
         render(decision)
     }
 
+    private fun refreshWeb(root: AccessibilityNodeInfo) {
+        lastRead = SystemClock.elapsedRealtime()
+        val bar = ScreenReader.addressBar(root)
+        typing = bar != null && bar.text == null
+        if (typing) return veil.hide()
+        val before = web
+        // La barre se cache quand on descend dans la page : on est toujours sur la même.
+        val page = if (bar == null) before else Web.page(bar.text.orEmpty())
+        web = page
+        if (app != page?.app) {
+            app = page?.app
+            settle()
+        }
+        page?.let { read = ScreenReader.readWeb(root, it.app, bar?.place) }
+        val new = page?.screen?.surface ?: Surface.OTHER
+        if (new != surface) {
+            surface = new
+            swipes.onEnter(SystemClock.uptimeMillis())
+        }
+        val decision = guard.onWebPage(now(), page)
+        // Sur ces sites, passer à la vidéo suivante change l'adresse.
+        val next = page?.video != null && before?.video != null && before.app == page.app && before.video != page.video
+        render(if (next) guard.onSwipe(now()) else decision)
+    }
+
     private fun onScrolled(event: AccessibilityEvent) {
         if (!surface.scrolls || veil.isVisible) return
         // Les carrousels et les stories défilent à l'horizontale.
         if (event.scrollDeltaX != 0 && event.scrollDeltaY == 0) return
         val video = surface == Surface.REELS
-        if (video && !ScreenReader.isVideoPager(event, read?.window?.height() ?: return)) return
-        val screens = abs(event.scrollDeltaY).toFloat() / (read?.window?.height()?.takeIf { it > 0 } ?: return)
+        // Dans un navigateur, l'adresse dit quand la vidéo change. Si elle est cachée, c'est la distance.
+        if (video && onWeb() && web?.video != null) return
+        if (video && !onWeb() && !ScreenReader.isVideoPager(event, read?.window?.height() ?: return)) return
+        val screens = distance(event).toFloat() / (read?.window?.height()?.takeIf { it > 0 } ?: return)
         if (swipes.onScrollEvent(event.eventTime, video, event.fromIndex, event.toIndex, screens)) render(guard.onSwipe(now()))
+    }
+
+    /** Les pages web donnent leur position, pas leur déplacement. */
+    private fun distance(event: AccessibilityEvent): Int {
+        if (!onWeb()) return abs(event.scrollDeltaY)
+        return abs(event.scrollY - webScrollY).also { webScrollY = event.scrollY }
     }
 
     private fun tick() {
@@ -270,7 +336,7 @@ class GuardService : AccessibilityService(), VeilActions {
     private fun render(decision: Decision) {
         val app = app
         atGate = decision is Decision.Gate
-        if (app == null || (decision !is Decision.Gate && decision !is Decision.Blocked)) return veil.hide()
+        if (app == null || typing || (decision !is Decision.Gate && decision !is Decision.Blocked)) return veil.hide()
         val today = guard.today
         val settings = guard.settings
         val info = VeilInfo(
@@ -286,7 +352,8 @@ class GuardService : AccessibilityService(), VeilActions {
         val place = Rect(read.window)
         read.tabsTop?.let { place.bottom = it }
         // La recherche et les stories de tes potes restent accessibles.
-        when (surface) {
+        if (onWeb()) read.searchBottom?.let { place.top = it }
+        else when (surface) {
             Surface.EXPLORE -> read.searchBottom
             Surface.FEED -> read.storiesBottom
             else -> null
@@ -317,11 +384,21 @@ class GuardService : AccessibilityService(), VeilActions {
 
     override fun goToMessages() {
         turnAway()
-        if (read?.messages?.click() == true) return
+        if (pkg != INSTAGRAM_LITE && read?.messages?.click() == true) return
         // Lecteur ouvert en plein écran : pas d'onglet à toucher.
-        if (app == TargetApp.INSTAGRAM && open(Intent(Intent.ACTION_VIEW, Uri.parse(INSTAGRAM_INBOX)).setPackage(pkg))) return
-        goBack()
+        val inbox = when (app) {
+            TargetApp.INSTAGRAM -> INSTAGRAM_INBOX
+            TargetApp.TIKTOK -> TIKTOK_INBOX.takeIf { onWeb() }
+            else -> null
+        } ?: return goBack()
+        // Instagram Lite mélange messages et scroll : on passe par l'appli normale, sinon par le site.
+        val targets = if (pkg == INSTAGRAM_LITE) listOf(INSTAGRAM, browser()) else listOf(pkg)
+        if (targets.filterNotNull().none { open(Intent(Intent.ACTION_VIEW, Uri.parse(inbox)).setPackage(it)) }) goBack()
     }
+
+    private fun browser(): String? = packageManager
+        .resolveActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com")), PackageManager.MATCH_DEFAULT_ONLY)
+        ?.activityInfo?.packageName
 
     override fun askPause() {
         open(Intent(this, PauseActivity::class.java).putExtra(PauseActivity.RETURN_TO, pkg))
@@ -362,7 +439,7 @@ class GuardService : AccessibilityService(), VeilActions {
         super.onDestroy()
     }
 
-    private fun now() = System.currentTimeMillis()
+    private fun now() = engine.now()
 
     companion object {
         private const val TICK_MS = 1_000L
@@ -370,6 +447,9 @@ class GuardService : AccessibilityService(), VeilActions {
         private const val SAVE_EVERY_MS = 10_000L
         private val OFF_SWITCH_CHECKS = listOf(250L, 700L, 1_600L)
         private const val SYSTEM_UI = "com.android.systemui"
+        private const val INSTAGRAM = "com.instagram.android"
+        private const val INSTAGRAM_LITE = "com.instagram.lite"
+        private const val TIKTOK_INBOX = "https://www.tiktok.com/messages"
         private const val INSTAGRAM_INBOX = "https://www.instagram.com/direct/inbox/"
         private const val QUIET_TIMEOUT_MS = 100L
         private const val QUIET = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or AccessibilityEvent.TYPE_WINDOWS_CHANGED
@@ -381,7 +461,10 @@ class GuardService : AccessibilityService(), VeilActions {
         var running: GuardService? = null
             private set
 
-        fun isEnabled(context: Context): Boolean {
+        fun isEnabled(context: Context): Boolean = Engine.get(context).store.agreedAt != 0L && isAllowed(context)
+
+        /** Coché dans les réglages d'Android. Sans ton accord, le service ne fait rien. */
+        fun isAllowed(context: Context): Boolean {
             val enabled = android.provider.Settings.Secure.getString(
                 context.contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
             ).orEmpty()

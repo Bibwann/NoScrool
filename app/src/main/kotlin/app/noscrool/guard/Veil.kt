@@ -67,6 +67,7 @@ class Veil(private val service: AccessibilityService, private val actions: VeilA
     private var view: View? = null
     private var shown: Any? = null
     private var place = Rect()
+    private var muted = false
 
     val isVisible: Boolean get() = view != null
 
@@ -90,7 +91,11 @@ class Veil(private val service: AccessibilityService, private val actions: VeilA
         this.place = place
         windows.addView(content, params(place))
         // Coupe le son de la vidéo qui continue dessous.
-        if (what is Decision) audio.requestAudioFocus(focus)
+        if (what is Decision && audio.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED && !audio.isStreamMute(AudioManager.STREAM_MUSIC)) {
+            // Les Android récents refusent cette demande à une appli sans fenêtre à elle : on coupe le volume.
+            runCatching { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0) }
+            muted = true
+        }
     }
 
     fun hide() {
@@ -98,6 +103,8 @@ class Veil(private val service: AccessibilityService, private val actions: VeilA
         view?.let {
             windows.removeViewImmediate(it)
             audio.abandonAudioFocusRequest(focus)
+            if (muted) runCatching { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0) }
+            muted = false
         }
         view = null
         shown = null
