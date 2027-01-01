@@ -24,6 +24,7 @@ import app.noscrool.ui.children
 import app.noscrool.ui.healthPage
 import app.noscrool.ui.MainActivity
 import app.noscrool.ui.OffActivity
+import app.noscrool.ui.PauseActivity
 import app.noscrool.ui.RollHeader
 import app.noscrool.ui.settingsPage
 import app.noscrool.ui.todayPage
@@ -34,6 +35,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -51,7 +53,6 @@ class ScreensTest {
     private val calls = mutableListOf<String>()
     private val actions = object : VeilActions {
         override fun acceptGate() { calls += "accept" }
-        override fun declineGate() { calls += "decline" }
         override fun goToMessages() { calls += "messages" }
         override fun goBack() { calls += "back" }
         override fun leave() { calls += "leave" }
@@ -138,7 +139,7 @@ class ScreensTest {
         assertTrue(go.isEnabled)
         go.performClick()
         v.find("Non merci").performClick()
-        assertTrue(calls.contains("accept") && calls.last() == "decline")
+        assertTrue(calls.contains("accept") && calls.last() == "leave")
     }
 
     @Test
@@ -175,5 +176,40 @@ class ScreensTest {
         button.performClick()
         assertTrue(Engine.get(off).store.offAt > 0)
         shot("eteindre-3", screen(), 2400)
+    }
+
+    /** Un mot coupé au milieu, c'est « Conseill / é » : illisible. */
+    private fun noBrokenWord(view: View) = texts(view).filter { it.visibility == View.VISIBLE && it.layout != null }.forEach { t ->
+        for (i in 0 until t.layout.lineCount - 1) {
+            val end = t.layout.getLineEnd(i)
+            assertFalse("mot coupé : ${t.text}", t.text[end - 1].isLetterOrDigit() && t.text[end].isLetterOrDigit())
+        }
+    }
+
+    @Test
+    fun `en grand texte, aucun mot n'est coupe`() {
+        RuntimeEnvironment.setFontScale(1.3f)
+        val home = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val e = engine()
+        noBrokenWord(shot("grand-accueil", home.todayPage(e)))
+        noBrokenWord(shot("grand-reglages", home.settingsPage(e)))
+        noBrokenWord(shot("grand-sante", home.healthPage(e)))
+        val until = System.currentTimeMillis()
+        val info = VeilInfo(TargetApp.INSTAGRAM, 60, 60, 19, 30, 2)
+        val hands = Handler(Looper.getMainLooper())
+        noBrokenWord(shot("grand-attente", Veil.content(home, Decision.Gate(8, false), info, actions, hands), 2100))
+        noBrokenWord(shot("grand-bloque", Veil.content(home, Decision.Blocked(BlockReason.SCROLLS, until, false), info, actions, hands), 2100))
+        noBrokenWord(shot("grand-verrou", Veil.offSwitch(home, actions), 2400))
+
+        val off = Robolectric.buildActivity(OffActivity::class.java).setup().get()
+        fun screen() = off.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
+        screen().find("Je ne peux pas").performClick()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(20))
+        noBrokenWord(shot("grand-attendre", screen(), 2400))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(161))
+        noBrokenWord(shot("grand-phrase", screen(), 2400))
+
+        val pause = Robolectric.buildActivity(PauseActivity::class.java).setup().get()
+        noBrokenWord(shot("grand-pause", pause.findViewById<ViewGroup>(android.R.id.content).getChildAt(0), 2400))
     }
 }

@@ -8,17 +8,18 @@ import app.noscrool.core.ScreenSnapshot
 import app.noscrool.core.TargetApp
 
 /**
- * @param bottom bas de la fenêtre, en coordonnées de l'écran
+ * @param window place de l'appli à l'écran : une moitié seulement en écran partagé
  * @param tabsTop haut de la barre d'onglets, pour la laisser accessible sous l'écran de blocage
  * @param searchBottom bas de la barre de recherche, idem
+ * @param storiesBottom bas de la rangée de stories, idem
  * @param messages bouton qui mène aux messages
  */
 class ScreenRead(
     val snapshot: ScreenSnapshot,
-    val height: Int,
-    val bottom: Int,
+    val window: Rect,
     val tabsTop: Int?,
     val searchBottom: Int?,
+    val storiesBottom: Int?,
     val messages: AccessibilityNodeInfo?,
 )
 
@@ -54,6 +55,7 @@ object ScreenReader {
         var pager = false
         var tabsTop: Int? = null
         var searchBottom: Int? = null
+        var storiesBottom: Int? = null
         var messages: AccessibilityNodeInfo? = null
         val box = Rect()
 
@@ -77,6 +79,7 @@ object ScreenReader {
                     if (id in MESSAGES) messages = node
                     if (id == "action_bar_search_edit_text") searchBottom = box.bottom
                 }
+                if (app == TargetApp.INSTAGRAM && storiesBottom == null && isStories(node, id, box, screen)) storiesBottom = box.bottom
                 // Les libellés ne servent qu'à reconnaître les onglets de TikTok et YouTube.
                 if (app != TargetApp.INSTAGRAM) {
                     val label = node.label()
@@ -99,8 +102,18 @@ object ScreenReader {
 
         return ScreenRead(
             ScreenSnapshot(app, activity, ids, selectedIds, selectedLabels, pager),
-            screen.height(), screen.bottom, tabsTop, searchBottom, messages,
+            screen, tabsTop, searchBottom, storiesBottom, messages,
         )
+    }
+
+    /** La rangée de stories : une bande basse qui défile sur le côté, tout en haut. Reconnue à sa forme si son nom change. */
+    private fun isStories(node: AccessibilityNodeInfo, id: String?, box: Rect, screen: Rect): Boolean {
+        val isStrip = box.height() in screen.height() * 5 / 100..screen.height() * 25 / 100 &&
+            box.top < screen.top + screen.height() * 25 / 100 && box.width() >= screen.width() * 9 / 10
+        if (!isStrip) return false
+        if (id?.startsWith("reels_tray") == true) return true
+        val list = node.className?.let { "RecyclerView" in it || "HorizontalScrollView" in it } == true
+        return list && node.isScrollable
     }
 
     /** Le défilement vient-il du lecteur vidéo, et pas des commentaires ou d'une liste à côté ? */

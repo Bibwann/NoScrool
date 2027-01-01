@@ -9,9 +9,13 @@ Appli Android perso qui limite le scroll dans Instagram, TikTok et YouTube sans 
 - **Nuit** : scroll bloqué de 22 h 30 à 7 h.
 - **Pauses** : 3 par jour, de 5 à 15 min (5 max la nuit). Il faut donner une raison et attendre 10 s, puis 30 s, puis 60 s. La pause se ferme seule à la fin, ou 2 min après avoir quitté les applis.
 - **Réglages** : plus strict s'applique tout de suite, plus souple le lendemain. Le jour d'installation, tout est libre.
+- **Arrêt pénible** : pour éteindre l'appli, il faut vider un rouleau de 12 m au doigt (le chat rembobine si tu lâches), puis recopier une phrase. Le même écran apparaît si tu passes par les réglages d'Android pour la couper ou la désinstaller. Il y a toujours une sortie, et ça se décoche dans Réglages.
+- **Surveillance** : si le téléphone éteint le blocage, une notification te prévient, et le temps passé dans les applis pendant ce temps est affiché.
 - **Bilan santé** : analyse de tes 7 derniers jours et résumé des études, voir [docs/sante.md](docs/sante.md).
 
-Dans YouTube, seuls les Shorts sont limités. Dans Instagram, les Reels, le fil d'accueil et Explorer (ces deux derniers se décochent). Les stories ne sont pas comptées.
+Dans YouTube, seuls les Shorts sont limités. Dans Instagram, les Reels, le fil d'accueil et Explorer (ces deux derniers se décochent). Les stories ne sont pas comptées, et leur rangée reste accessible quand le fil est bloqué.
+
+Un scroll, c'est passer à la vidéo suivante, ou un coup de pouce dans un fil.
 
 ## Installer
 
@@ -20,8 +24,15 @@ Il faut Android 10 ou plus.
 1. Télécharge `NoScrool.apk` depuis les [Releases](../../releases/latest) et ouvre-le.
 2. Ouvre NoScrool, touche « Ouvrir Accessibilité » et active NoScrool.
 3. Si Android affiche « Paramètre restreint » : infos de l'appli, ⋮ en haut à droite, « Autoriser les paramètres restreints », puis recommence l'étape 2.
-4. Dans Réglages, section Mises à jour, touche « Autoriser ».
-5. Sur Samsung, Xiaomi, Oppo ou Huawei : mets la batterie de l'appli sur « Sans restriction », sinon le système peut couper le blocage.
+4. Dans Réglages, section Droits, touche « Donner » sur chaque ligne :
+
+| Droit | Pourquoi |
+| --- | --- |
+| Accessibilité | voir quel écran est ouvert et poser le blocage |
+| Batterie sans limite | éviter que le téléphone éteigne le blocage (fréquent sur Samsung, Xiaomi, Oppo, Huawei) |
+| Temps d'utilisation | vérifier le vrai temps passé, même quand le blocage était éteint |
+| Notifications (facultatif) | te prévenir si le blocage s'est éteint |
+| Installer des applis (facultatif) | se mettre à jour tout seul |
 
 La Protection avancée d'Android peut empêcher l'installation ou couper l'accès à l'accessibilité. Il faut la laisser désactivée.
 
@@ -42,11 +53,19 @@ Garde une copie de la clé et ne la mets jamais dans le dépôt, qui est public.
 
 Instagram, TikTok et YouTube changent leurs écrans sans prévenir. Dans Réglages, lance le diagnostic, passe par les écrans qui posent problème, puis copie le résultat. Il contient des identifiants techniques et le nom des onglets, pas les messages. Les règles à corriger sont dans [`Screen.kt`](core/src/main/kotlin/app/noscrool/core/Screen.kt).
 
+## Ce qui n'est pas couvert
+
+- Les sites web : TikTok, Instagram ou YouTube ouverts dans un navigateur ne sont pas bloqués.
+- Instagram Lite. TikTok Lite est surveillé, mais sans avoir été essayé.
+- Avancer la date du téléphone à la main donne le quota du lendemain. Changer de fuseau horaire, non : le nouveau ne compte qu'à la fin de la journée entamée.
+
 ## Vie privée
 
-Le service d'accessibilité ne lit en détail que les trois applis surveillées ; pour les autres, il reçoit seulement leur nom quand elles s'ouvrent. Il enregistre des compteurs par jour sur le téléphone, jamais le contenu de l'écran. La seule connexion de l'appli va vers GitHub, pour les mises à jour.
+Le service d'accessibilité ne lit en détail que les trois applis surveillées ; pour les autres, il reçoit seulement leur nom quand elles s'ouvrent, et la place de leur fenêtre en écran partagé. Si l'arrêt pénible est activé, il regarde aussi dans les réglages d'Android si la page ouverte est celle qui éteint ou désinstalle NoScrool. Il enregistre des compteurs par jour sur le téléphone, jamais le contenu de l'écran. La seule connexion de l'appli va vers GitHub, pour les mises à jour.
 
 ## Développer
+
+La direction artistique est décrite dans [docs/da.md](docs/da.md).
 
 ```sh
 ./gradlew :core:test :app:testDebugUnitTest   # tests

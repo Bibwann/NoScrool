@@ -80,4 +80,31 @@ class EngineTest {
         assertEquals(0, engine.today(now + dayMs).quotaScrolls)
         assertEquals(12, engine.today(now).quotaScrolls)
     }
+
+    @Test
+    fun `changer de fuseau ne rend ni les scrolls ni les reglages`() {
+        var phone = zone
+        // 15 h à Paris, 23 h à Tokyo : la journée de Tokyo finit bien avant celle de Paris.
+        val now = LocalDate.of(2027, 1, 15).atTime(15, 0).atZone(zone).toInstant().toEpochMilli()
+        val day = LocalDate.of(2027, 1, 15)
+        store.firstDay(day.minusDays(9))
+        store.zone = zone
+        val engine = Engine(store) { phone }
+        engine.refresh(now)
+        store.save(DayStats(day, mapOf(TargetApp.TIKTOK to AppUse(12, 345_000))))
+        assertEquals(12, engine.today(now).quotaScrolls)
+        engine.request(Settings.SOFT, now)
+
+        phone = ZoneId.of("Asia/Tokyo")
+        val hour = 3_600_000L
+        for (h in 0L..12L) {
+            engine.refresh(now + h * hour)
+            assertEquals("après $h h", 12, engine.today(now + h * hour).quotaScrolls)
+            assertEquals(60, engine.guard.settings.scrollsPerDay)
+        }
+        engine.refresh(now + 13 * hour)
+        assertEquals("4 h à Paris, nouvelle journée", 0, engine.today(now + 13 * hour).quotaScrolls)
+        assertEquals(Settings.SOFT, engine.guard.settings)
+        assertEquals(phone, store.zone)
+    }
 }

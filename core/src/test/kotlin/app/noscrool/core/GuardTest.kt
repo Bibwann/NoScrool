@@ -116,6 +116,40 @@ class GuardTest {
     }
 
     @Test
+    fun `par le profil, on ne peut pas enchainer d'autres videos`() {
+        val p = Phone(Settings(gateSeconds = 0, scrollsPerDay = 0))
+        fun detour() { p.now += 5_000; p.see(OTHER); p.now += 5_000 }
+        p.open(IG); p.see(DM)
+        assertEquals(Decision.FriendVideo, p.see(REELS))
+        detour()
+        assertEquals(Decision.FriendVideo, p.see(REELS))
+        detour()
+        assertTrue(assertIs<Decision.Blocked>(p.see(REELS)).afterFriend)
+        p.see(DM)
+        assertEquals(Decision.FriendVideo, p.see(REELS), "depuis la conversation, elle repasse")
+    }
+
+    @Test
+    fun `un ecran mal lu un instant ne compte pas comme une sortie`() {
+        val p = Phone(Settings(gateSeconds = 0, scrollsPerDay = 0))
+        p.open(IG); p.see(DM); p.see(REELS)
+        repeat(5) { p.see(OTHER); p.now += 500; assertEquals(Decision.FriendVideo, p.see(REELS)) }
+    }
+
+    @Test
+    fun `scroller puis repasser par WhatsApp ne rend pas l'onglet gratuit`() {
+        val p = Phone(Settings(gateSeconds = 0, scrollsPerDay = 0))
+        fun fromWhatsApp(screen: Screen): Decision { p.open(WHATSAPP); p.now += 3_000; p.open(TT); return p.see(screen) }
+        assertEquals(Decision.FriendVideo, fromWhatsApp(REELS_TAB))
+        assertEquals(Decision.FriendVideo, fromWhatsApp(REELS_TAB), "sans scroller, chaque lien passe")
+        assertIs<Decision.Blocked>(p.swipe())
+        assertIs<Decision.Blocked>(fromWhatsApp(REELS_TAB))
+        assertEquals(Decision.FriendVideo, fromWhatsApp(REELS), "un vrai lien s'ouvre hors de l'onglet")
+        p.wait(6)
+        assertEquals(Decision.FriendVideo, fromWhatsApp(REELS_TAB))
+    }
+
+    @Test
     fun `verrouiller le telephone garde la video du pote`() {
         val p = Phone(Settings(gateSeconds = 0, scrollsPerDay = 0))
         p.open(IG); p.see(DM); p.see(REELS)
@@ -315,6 +349,21 @@ class SwipeCounterTest {
     fun `revenir au meme index ne compte pas`() {
         assertEquals(0, run(Triple(100, 0, 0), Triple(1000, 0, 1), Triple(1200, 0, 0)))
     }
+
+    @Test
+    fun `des coups de pouce enchaines dans un fil se comptent a la distance`() {
+        val c = SwipeCounter().apply { onEnter(0) }
+        fun fling(from: Long, screens: Float) = (0 until 10).count { c.onScrollEvent(from + it * 50, false, screens = screens / 10) }
+        assertEquals(1, fling(1_000, 2.5f), "un seul coup de pouce, même fort")
+        assertEquals(1, fling(1_500, 2.5f), "le suivant, sans pause")
+        assertEquals(1, fling(3_000, 1f), "après une pause")
+    }
+
+    @Test
+    fun `des videos enchainees sans index se comptent une par une`() {
+        val c = SwipeCounter().apply { onEnter(0) }
+        assertEquals(3, (0 until 30).count { c.onScrollEvent(1_000L + it * 50, true, screens = 0.1f) })
+    }
 }
 
 class ScreenClassifierTest {
@@ -378,5 +427,21 @@ class HealthReportTest {
         val report = HealthReport.of(List(7) { day(it, 50) } + List(7) { day(7 + it, 30, if (it < 2) 12 else 0) })
         assertTrue(report.any { it.title == "Scroll la nuit : 2 nuits sur 7" && "12 min" in it.detail })
         assertTrue(report.any { it.title == "20 min de moins par jour" && it.level == Level.GOOD })
+    }
+
+    @Test
+    fun `pas de faux reconfort quand le blocage etait eteint`() {
+        val report = HealthReport.of(List(7) { day(it, 0).copy(unguardedMillis = 30 * 60_000L) })
+        assertEquals("Bilan incomplet", report.first().title)
+        assertTrue("210 min" in report.first().detail)
+        assertTrue(report.none { it.level == Level.GOOD })
+    }
+
+    @Test
+    fun `une nuit a cheval sur 4 h ne compte qu'une fois, et une minute ne compte pas`() {
+        val late = HealthReport.of(List(7) { day(it, 20, if (it == 2) 8 else 0).copy(dawnMillis = if (it == 3) 7 * 60_000L else 0) })
+        assertTrue(late.any { it.title == "Scroll la nuit : 1 nuit sur 7" && "15 min" in it.detail })
+        val quick = HealthReport.of(List(7) { day(it, 20, 1) })
+        assertTrue(quick.any { it.title == "Presque rien la nuit" && it.level == Level.GOOD })
     }
 }

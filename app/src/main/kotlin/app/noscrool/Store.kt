@@ -10,6 +10,7 @@ import app.noscrool.core.TargetApp
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
+import java.time.ZoneId
 
 /** Tout est gardé sur le téléphone : réglages, et un compteur par jour. */
 class Store(context: Context) {
@@ -36,6 +37,15 @@ class Store(context: Context) {
             "pause",
             value?.let { JSONObject().put("until", it.until).put("entered", it.entered).put("leftAt", it.leftAt) },
         )
+
+    /** Fuseau qui fixe l'heure du changement de journée, et moment où le nouveau prendra le relais (0 = pas de nouveau). */
+    var zone: ZoneId?
+        get() = prefs.getString("zone", null)?.let { runCatching { ZoneId.of(it) }.getOrNull() }
+        set(value) = prefs.edit().putString("zone", value?.id).apply()
+
+    var zoneChangeAt: Long
+        get() = prefs.getLong("zoneChangeAt", 0)
+        set(value) = prefs.edit().putLong("zoneChangeAt", value).apply()
 
     /** Dernier signe de vie du blocage. 0 = jamais allumé. */
     var aliveAt: Long
@@ -125,6 +135,7 @@ class Store(context: Context) {
             .put("pausedScrolls", pausedScrolls)
             .put("pausedMillis", pausedMillis)
             .put("nightMillis", nightMillis)
+            .put("dawnMillis", dawnMillis)
             .put("friendVideos", friendVideos)
             .put("gatesShown", gatesShown)
             .put("gatesDeclined", gatesDeclined)
@@ -142,6 +153,7 @@ class Store(context: Context) {
             pausedScrolls = j.optInt("pausedScrolls"),
             pausedMillis = j.optLong("pausedMillis"),
             nightMillis = j.optLong("nightMillis"),
+            dawnMillis = j.optLong("dawnMillis"),
             friendVideos = j.optInt("friendVideos"),
             gatesShown = j.optInt("gatesShown"),
             gatesDeclined = j.optInt("gatesDeclined"),

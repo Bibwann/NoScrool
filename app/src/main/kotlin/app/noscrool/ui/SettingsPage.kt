@@ -5,12 +5,10 @@ import android.app.TimePickerDialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
-import android.content.res.ColorStateList
 import android.net.Uri
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
-import android.widget.Switch
 import android.widget.Toast
 import app.noscrool.BuildConfig
 import app.noscrool.Engine
@@ -28,12 +26,12 @@ fun MainActivity.settingsPage(engine: Engine): Sheet = Sheet(this).apply {
         render()
     }
 
-    val missing = rights().any { !it.isGiven }
+    val missing = rights().any { it.isNeeded && !it.isGiven }
     if (missing) {
-        rightsList(this)
+        rightsList(this, first = true)
         perforation()
     }
-    add(title("Limites", 40f), top = if (missing) 22 else 0)
+    add(title("Limites", if (missing) 25f else 40f), top = if (missing) 22 else 0)
     add(
         text(
             if (engine.store.pending != null) "Une partie de tes changements est plus souple : elle s'appliquera demain à 4 h."
@@ -43,7 +41,9 @@ fun MainActivity.settingsPage(engine: Engine): Sheet = Sheet(this).apply {
         top = 6,
     )
     add(
-        row().apply {
+        // Côte à côte, les mots se couperaient en grand texte.
+        (if (bigText()) column() else row()).apply {
+            val side = !bigText()
             listOf("Strict" to Settings.STRICT, "Conseillé" to Settings.RECOMMENDED, "Doux" to Settings.SOFT)
                 .forEachIndexed { i, (name, preset) ->
                     val kept = preset.copy(
@@ -53,7 +53,7 @@ fun MainActivity.settingsPage(engine: Engine): Sheet = Sheet(this).apply {
                     val b = button(name, primary = s == kept) { change(kept) }
                     b.setPadding(dp(4), dp(10), dp(4), dp(10))
                     b.isSelected = s == kept
-                    add(b, top = if (i == 0) 0 else 8, width = 0, weight = 1f)
+                    if (side) add(b, top = if (i == 0) 0 else 8, width = 0, weight = 1f) else add(b, top = if (i == 0) 0 else 8)
                 }
         },
         top = 14,
@@ -93,7 +93,7 @@ fun MainActivity.settingsPage(engine: Engine): Sheet = Sheet(this).apply {
 
     if (!missing) {
         perforation()
-        rightsList(this)
+        rightsList(this, first = false)
     }
 
     perforation()
@@ -120,33 +120,32 @@ fun MainActivity.settingsPage(engine: Engine): Sheet = Sheet(this).apply {
     )
 }
 
+private fun Activity.bigText() = resources.configuration.fontScale > 1.15f
+
 private fun Activity.stepper(label: String, shown: String, value: Int, range: IntRange, step: Int, set: (Int) -> Unit): View =
     row().apply {
-        minimumHeight = dp(56)
+        setPadding(0, dp(5), 0, dp(5))
         add(text(label, 17f), width = 0, weight = 1f)
         fun round(sign: String, spoken: String, next: Int) = button(sign, false) { set(next) }.apply {
             contentDescription = "$label : $spoken"
             setPadding(0, 0, 0, 0)
-            minHeight = dp(44)
+            minHeight = dp(48)
             setEnabledLook(next != value)
         }
-        add(round("−", "moins", (value - step).coerceIn(range)), width = dp(48), height = dp(44))
+        add(round("−", "moins", (value - step).coerceIn(range)), width = dp(56), height = dp(48))
         add(
             text(shown, 17f, voice = Voice.STRONG).apply { gravity = Gravity.CENTER; fontFeatureSettings = "tnum" },
-            width = dp(74),
+            width = dp(80 * resources.configuration.fontScale),
         )
-        add(round("+", "plus", (value + step).coerceIn(range)), width = dp(48), height = dp(44))
+        add(round("+", "plus", (value + step).coerceIn(range)), width = dp(56), height = dp(48))
     }
 
-private fun Activity.toggle(label: String, on: Boolean, set: (Boolean) -> Unit): View = Switch(this).apply {
+private fun Activity.toggle(label: String, on: Boolean, set: (Boolean) -> Unit): View = FlatSwitch(this).apply {
     text = unbroken(label)
     textSize = 17f
     typeface = Voice.BODY.typeface(context)
     setTextColor(getColor(R.color.ink))
     minHeight = dp(52)
-    val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
-    thumbTintList = ColorStateList(states, intArrayOf(getColor(R.color.ink), getColor(R.color.paper_shadow)))
-    trackTintList = ColorStateList(states, intArrayOf(getColor(R.color.ink), getColor(R.color.muted)))
     isChecked = on
     setOnCheckedChangeListener { _, checked -> set(checked) }
 }
@@ -158,8 +157,8 @@ private fun Activity.time(label: String, value: Int, set: (Int) -> Unit): View =
         TimePickerDialog(context, { _, h, m -> set(h * 60 + m) }, value / 60, value % 60, true).show()
     }
     pick.contentDescription = "$label : ${clock(value)}, modifier"
-    pick.minHeight = dp(44)
-    add(pick, width = LinearLayout.LayoutParams.WRAP_CONTENT, height = dp(46))
+    pick.minHeight = dp(48)
+    add(pick, width = LinearLayout.LayoutParams.WRAP_CONTENT)
 }
 
 private fun MainActivity.updates(): View = column().apply {
@@ -218,7 +217,7 @@ private fun MainActivity.diagnostic(): View = column().apply {
             button("Copier le résultat", true) {
                 getSystemService(ClipboardManager::class.java)
                     .setPrimaryClip(ClipData.newPlainText("Diagnostic NoScrool", Diagnostic.report()))
-                Toast.makeText(context, "Copié. Colle-le à Claude pour corriger.", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, "Copié.", Toast.LENGTH_LONG).show()
             },
             top = 10,
         )

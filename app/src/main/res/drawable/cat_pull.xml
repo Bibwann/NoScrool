@@ -67,7 +67,7 @@
             </group>
             <path
                 android:fillColor="@color/cat"
-                android:pathData="M62,342C40,300 44,240 68,206L142,206C168,240 176,300 160,342z" />
+                android:pathData="M62,342C38,300 40,238 84,200L126,200C170,236 178,300 160,342z" />
             <group
                 android:name="arm"
                 android:pivotX="128"

@@ -44,7 +44,7 @@ class MainActivity : Activity() {
             },
         )
         render()
-        if (state == null) unroll()
+        if (state == null) unroll(first = true)
     }
 
     /** Refusé pour de bon : Android n'affiche plus la question, il faut passer par les réglages. */
@@ -109,7 +109,7 @@ class MainActivity : Activity() {
         unroll()
     }
 
-    private fun unroll() = (paper.getChildAt(0) as Sheet).unroll()
+    private fun unroll(first: Boolean = false) = (paper.getChildAt(0) as Sheet).unroll(first)
 
     private companion object {
         const val PAGE = "page"

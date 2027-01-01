@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
-import android.view.Gravity
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import app.noscrool.Engine
 import app.noscrool.R
@@ -36,10 +35,13 @@ fun Activity.todayPage(engine: Engine): Sheet = Sheet(this).apply {
     remaining(engine, today, if (on && GuardService.running != null) 8 else 24)
     perforation()
 
-    pauseBlock(engine, now)
-    perforation()
+    // Éteint, une pause ne servirait qu'à en gaspiller une.
+    if (on) {
+        pauseBlock(engine, now)
+        perforation()
+    }
 
-    val missing = rights().filterNot { it.isGiven }
+    val missing = rights().filter { it.isNeeded && !it.isGiven }
     if (on && missing.isNotEmpty()) {
         add(title(plural(missing.size, "droit manquant", "droits manquants")), top = 22)
         add(text("${missing.joinToString(", ") { it.name.lowercase() }.replaceFirstChar { it.uppercase() }}. Sans ça, le blocage peut s'éteindre ou mal compter.", 17f), top = 6)
@@ -97,24 +99,32 @@ private fun Activity.setup(sheet: Sheet) = with(sheet) {
         ),
         top = 16,
     )
-    if (Engine.get(context).guard.settings.lock) {
-        add(text("Une fois allumé, l'éteindre demandera un effort. C'est fait exprès, et ça se règle dans Réglages.", 16f, R.color.muted), top = 10)
-    }
     add(
         link("Infos de l'appli") {
             startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
         },
         width = WRAP_CONTENT,
     )
+    val s = Engine.get(context).guard.settings
+    add(title("Ce qui va changer"), top = 24)
+    add(text("Un scroll, c'est passer à la vidéo suivante, ou un coup de pouce dans un fil.", 17f), top = 6)
+    add(text("${s.scrollsPerDay} scrolls et ${s.minutesPerDay} min par jour. Après ${s.sessionMinutes} min d'affilée, ${s.breakMinutes} min de coupure.", 17f), top = 6)
+    if (s.nightEnabled) add(text("Pas de scroll la nuit, de ${clock(s.nightStart)} à ${clock(s.nightEnd)}.", 17f), top = 6)
+    add(text("Tes messages et les vidéos de tes potes passent toujours.", 17f), top = 6)
+    add(link("Changer les limites") { (context as? MainActivity)?.openSettings() }, width = WRAP_CONTENT)
+    if (s.lock) {
+        add(text("Une fois allumé, l'éteindre demandera un effort. C'est fait exprès, et ça se règle dans Réglages.", 16f, R.color.muted), top = 4)
+    }
 }
 
 private fun Sheet.remaining(engine: Engine, today: DayStats, top: Int) {
     val s = engine.guard.settings
     val left = (s.scrollsPerDay - today.quotaScrolls).coerceAtLeast(0)
     val minutesLeft = (s.minutesPerDay - (today.quotaMillis / 60_000).toInt()).coerceAtLeast(0)
-    add(Counter(context, left), top = top)
+    add(Counter(context, left, from = s.scrollsPerDay), top = top)
     add(context.title(if (left < 2) "scroll restant" else "scrolls restants", 30f), top = 2)
-    add(context.text("sur ${s.scrollsPerDay} aujourd'hui, et $minutesLeft min sur ${s.minutesPerDay}", 17f), top = 6)
+    add(context.text("sur ${s.scrollsPerDay} aujourd'hui, et encore $minutesLeft min", 17f), top = 6)
+    if (s.nightEnabled) add(context.text("Nuit fermée de ${clock(s.nightStart)} à ${clock(s.nightEnd)}", 17f), top = 2)
 }
 
 private fun Sheet.pauseBlock(engine: Engine, now: Long) {
@@ -133,14 +143,14 @@ private fun Sheet.pauseBlock(engine: Engine, now: Long) {
         )
     } else {
         val left = guard.pauseOffer(now).left
-        val button = context.button("Mettre en pause", true) { context.startActivity(Intent(context, PauseActivity::class.java)) }
+        val button = context.button("Mettre en pause", false) { context.startActivity(Intent(context, PauseActivity::class.java)) }
         button.setEnabledLook(left > 0)
         add(button, top = 24)
         add(
             context.text(
                 if (left > 0) "${plural(left, "pause restante", "pauses restantes")} aujourd'hui" else "Plus de pause aujourd'hui",
                 16f,
-            ).apply { gravity = Gravity.CENTER },
+            ),
             top = 10,
         )
     }

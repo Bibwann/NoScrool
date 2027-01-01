@@ -7,6 +7,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
+import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.animation.DecelerateInterpolator
@@ -47,15 +48,15 @@ class Sheet(context: Context) : LinearLayout(context) {
         canvas.drawRect(0f, 0f, w, context.dp(7).toFloat(), paint)
     }
 
-    /** Se déroule depuis le rouleau. */
-    fun unroll() {
+    /** Se déroule depuis le rouleau. [first] : l'appli vient de s'ouvrir, les chiffres s'animent aussi. */
+    fun unroll(first: Boolean) {
         ValueAnimator.ofFloat(-context.dp(460).toFloat(), 0f).apply {
             duration = 420
             interpolator = DecelerateInterpolator(1.8f)
             addUpdateListener { translationY = it.animatedValue as Float }
             start()
         }
-        (0 until childCount).forEach { (getChildAt(it) as? Lively)?.play() }
+        if (first) (0 until childCount).forEach { (getChildAt(it) as? Lively)?.play() }
     }
 }
 
@@ -235,24 +236,33 @@ interface Lively {
     fun play()
 }
 
-/** Très gros chiffre, sans le vide que la police laisse au-dessus et en dessous. */
+/** Très gros chiffre, sans le vide que la police laisse autour. */
 @SuppressLint("AppCompatCustomView", "ViewConstructor")
-class Counter(context: Context, private val value: Int) : TextView(context), Lively {
+class Counter(context: Context, private val value: Int, private val from: Int = value) : TextView(context), Lively {
     init {
         text = "$value"
-        textSize = 132f
         typeface = Voice.DISPLAY.typeface(context)
+        maxLines = 1
+        // Déjà énorme : il ne suit pas la taille de texte du téléphone, et rétrécit plutôt que de passer à la ligne.
+        val size = context.dp(132).toFloat()
+        val room = resources.displayMetrics.widthPixels - context.dp(48)
+        setTextSize(TypedValue.COMPLEX_UNIT_PX, size)
+        val widest = paint.measureText("0".repeat("${maxOf(value, from)}".length))
+        if (widest > room) setTextSize(TypedValue.COMPLEX_UNIT_PX, size * room / widest)
         setTextColor(context.getColor(R.color.ink))
         includeFontPadding = false
         val ink = Rect().also { paint.getTextBounds("0", 0, 1, it) }
         val m = paint.fontMetricsInt
         setPadding(0, m.ascent - ink.top, 0, ink.bottom - m.descent)
+        // Aligné sur le texte du dessous.
+        paint.getTextBounds("$value", 0, "$value".length, ink)
+        translationX = -ink.left.toFloat()
     }
 
-    /** Descend jusqu'à sa valeur, comme on vide un rouleau. */
+    /** Descend depuis le quota du jour, comme on vide un rouleau. */
     override fun play() {
-        if (!moves()) return
-        ValueAnimator.ofInt(value + 14, value).apply {
+        if (!moves() || from <= value) return
+        ValueAnimator.ofInt(from, value).apply {
             duration = 650
             interpolator = DecelerateInterpolator(1.6f)
             addUpdateListener { text = "${it.animatedValue}" }

@@ -56,7 +56,7 @@ class PauseActivity : Activity() {
         PauseReason.FRIEND -> step(
             R.drawable.cat_gift, "Pas besoin de pause",
             say("Ouvre la vidéo depuis la conversation : elle passe toujours, même quota épuisé et même la nuit.") to 10,
-            button("OK, j'y vais", true, wall = true) { back() } to 22,
+            button(if (intent.hasExtra(RETURN_TO)) "OK, j'y vais" else "Compris", true, wall = true) { back() } to 22,
             button("Ça ne marche pas, pause quand même", false, wall = true) { askDuration() } to 10,
         )
 

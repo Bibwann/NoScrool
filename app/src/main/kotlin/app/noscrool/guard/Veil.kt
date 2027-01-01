@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
@@ -34,7 +35,6 @@ import java.util.Date
 
 interface VeilActions {
     fun acceptGate()
-    fun declineGate()
     fun goToMessages()
     fun goBack()
     fun leave()
@@ -66,20 +66,20 @@ class Veil(private val service: AccessibilityService, private val actions: VeilA
 
     private var view: View? = null
     private var shown: Any? = null
-    private var bounds = 0 to 0
+    private var place = Rect()
 
     val isVisible: Boolean get() = view != null
 
-    fun show(decision: Decision, info: VeilInfo, top: Int, height: Int) =
-        show(decision, top, height) { content(service, decision, info, actions, handler) }
+    fun show(decision: Decision, info: VeilInfo, place: Rect) =
+        show(decision, place) { content(service, decision, info, actions, handler) }
 
-    fun showOffSwitch(height: Int) = show(OFF_SWITCH, 0, height) { offSwitch(service, actions) }
+    fun showOffSwitch(place: Rect) = show(OFF_SWITCH, place) { offSwitch(service, actions) }
 
-    private fun show(what: Any, top: Int, height: Int, make: () -> View) {
+    private fun show(what: Any, place: Rect, make: () -> View) {
         if (shown == what && view != null) {
-            if (bounds != top to height) {
-                bounds = top to height
-                windows.updateViewLayout(view, params(top, height))
+            if (this.place != place) {
+                this.place = place
+                windows.updateViewLayout(view, params(place))
             }
             return
         }
@@ -87,8 +87,8 @@ class Veil(private val service: AccessibilityService, private val actions: VeilA
         val content = make()
         view = content
         shown = what
-        bounds = top to height
-        windows.addView(content, params(top, height))
+        this.place = place
+        windows.addView(content, params(place))
         // Coupe le son de la vidéo qui continue dessous.
         if (what is Decision) audio.requestAudioFocus(focus)
     }
@@ -103,11 +103,11 @@ class Veil(private val service: AccessibilityService, private val actions: VeilA
         shown = null
     }
 
-    private fun params(top: Int, height: Int) = WindowManager.LayoutParams(
-        WindowManager.LayoutParams.MATCH_PARENT,
-        height,
-        0,
-        top,
+    private fun params(place: Rect) = WindowManager.LayoutParams(
+        place.width(),
+        place.height(),
+        place.left,
+        place.top,
         WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
@@ -162,7 +162,7 @@ class Veil(private val service: AccessibilityService, private val actions: VeilA
             )
             words.add(
                 if (d.afterFriend) c.button("Retour à la conversation", true, wall = true) { actions.goBack() }
-                else c.button("Non merci, je sors", true, wall = true) { actions.declineGate() },
+                else c.button("Non merci, je sors", true, wall = true) { actions.leave() },
                 top = 22,
             )
             val go = words.add(c.button("", false, wall = true) { actions.acceptGate() }, top = 10)
@@ -171,8 +171,10 @@ class Veil(private val service: AccessibilityService, private val actions: VeilA
             }
 
             fun tick(seconds: Int) {
+                // Un lecteur d'écran annonce la fin de l'attente, pas chaque seconde.
+                if (seconds == 0) go.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
                 go.text = unbroken(if (seconds > 0) "Scroller (attends $seconds s)" else "Scroller")
-                go.setEnabledLook(seconds == 0)
+                go.setEnabledLook(seconds == 0, dim = 0.75f)
                 if (seconds > 0) handler.postDelayed({ tick(seconds - 1) }, 1_000)
             }
             tick(d.seconds)
@@ -184,7 +186,7 @@ class Veil(private val service: AccessibilityService, private val actions: VeilA
             val (picture, title, detail) = when (d.reason) {
                 BlockReason.SCROLLS -> Triple(R.drawable.cat_end, "Fin du rouleau", "Tu as fait tes ${info.scrollsMax} scrolls du jour. Ça repart à $at.")
                 BlockReason.MINUTES -> Triple(R.drawable.cat_end, "Fin du rouleau", "Tu as passé tes ${info.minutesMax} min du jour. Ça repart à $at.")
-                BlockReason.NIGHT -> Triple(R.drawable.cat_sleep, "Fermé pour la nuit", "Le scroll rouvre à $at. Tes messages restent ouverts.")
+                BlockReason.NIGHT -> Triple(R.drawable.cat_sleep, "Fermé pour la\u00A0nuit", "Le scroll rouvre à $at. Tes messages restent ouverts.")
                 BlockReason.BREAK -> Triple(R.drawable.cat_back, "Fais une coupure", "Tu scrolles depuis un moment. Tu pourras reprendre à $at.")
             }
             if (d.afterFriend) words.say("C'était la vidéo de ton pote", "La suite, c'est du scroll. $detail") else words.say(title, detail)

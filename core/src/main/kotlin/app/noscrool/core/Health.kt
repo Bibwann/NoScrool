@@ -21,8 +21,8 @@ enum class Source(
         "30 minutes par jour",
         Evidence.TRIAL,
         "143 étudiants, 3 semaines. Ceux limités à 10 min par appli (30 min en tout : Facebook, Instagram, Snapchat) se sentaient moins seuls et moins déprimés que les autres.",
-        "Petit groupe, étudiants seulement. Les auteurs disent que 30 min est pratique à mesurer, pas « le bon chiffre ». D'autres essais donnent des résultats plus mitigés.",
-        "Quota de 30 min par jour dans le réglage conseillé, 10 min en strict.",
+        "Petit groupe, étudiants seulement. 30 min est la dose testée, pas un seuil idéal, et d'autres essais donnent des résultats plus mitigés.",
+        "Quota de 30 min par jour dans le réglage conseillé. Les 10 min du réglage strict n'ont pas été testées.",
         "https://penntoday.upenn.edu/news/social-media-use-increases-depression-and-loneliness",
     ),
     FRICTION(
@@ -37,24 +37,24 @@ enum class Source(
         "Couper internet sur le téléphone",
         Evidence.TRIAL,
         "467 personnes, 2 semaines sans internet mobile : meilleure attention, meilleur moral. 91 % se sont améliorées sur au moins un des trois points mesurés.",
-        "Très dur à tenir : seule une personne sur quatre a respecté la consigne jusqu'au bout.",
+        "Très dur à tenir : seule une personne sur quatre a tenu au moins 10 jours sur 14.",
         "L'appli vise une limite tenable plutôt qu'une coupure totale.",
         "https://academic.oup.com/pnasnexus/article/4/2/pgaf017/8016017",
     ),
     SHORT_VIDEO(
         "Vidéos courtes et attention",
         Evidence.CORRELATION,
-        "71 études, 98 299 personnes : plus on regarde de vidéos courtes, moins bons sont l'attention et le contrôle de soi, et plus le stress et l'anxiété sont élevés.",
-        "On ne sait pas si c'est la cause ou la conséquence. Le lien est surtout fort pour l'usage compulsif, moins pour le simple temps passé.",
-        "Le nombre de scrolls est limité en plus du temps, et l'usage compulsif est suivi dans le bilan.",
+        "71 études, 98 299 personnes : un usage intense ou compulsif des vidéos courtes va avec moins d'attention et de contrôle de soi, et plus de stress et d'anxiété.",
+        "On ne sait pas si c'est la cause ou la conséquence. Le lien est surtout net pour l'usage compulsif, faible pour le simple temps passé.",
+        "Le nombre de scrolls est limité en plus du temps. Le bilan ne mesure pas l'usage compulsif.",
         "https://www.psypost.org/large-meta-analysis-links-tiktok-and-instagram-reels-to-poorer-cognitive-and-mental-health/",
     ),
     SLEEP(
         "Écran au lit",
         Evidence.CORRELATION,
         "45 202 étudiants norvégiens : une heure d'écran de plus au lit va avec plus de symptômes d'insomnie (+59 % en rapport de cotes) et 24 min de sommeil en moins.",
-        "On ne sait pas dans quel sens ça va. Une étude canadienne sur des adultes n'a pas trouvé de lien avec la durée du sommeil.",
-        "Scroll bloqué de 22 h 30 à 7 h. Les messages restent ouverts.",
+        "On ne sait pas dans quel sens ça va. Le type d'activité ne changeait pas le lien : les messages au lit comptent aussi. Une étude canadienne sur des adultes n'a pas trouvé de lien avec la durée du sommeil.",
+        "Scroll bloqué de 22 h 30 à 7 h. Ces heures sont à adapter aux tiennes.",
         "https://www.frontiersin.org/news/2025/03/31/hours-screen-use-after-bed-increases-insomnia-risk-frontiers-psychiatry",
     ),
     WHO(
@@ -62,7 +62,7 @@ enum class Source(
         Evidence.GUIDELINE,
         "L'OMS conseille 150 à 300 min d'activité modérée par semaine et de remplacer du temps assis par n'importe quel mouvement.",
         "L'OMS ne fixe aucune limite chiffrée de temps assis ou d'écran pour les adultes : les preuves ne suffisent pas.",
-        "Le bilan compare ton temps de scroll de la semaine à ces 150 min.",
+        "Quand tu demandes une pause par ennui, l'appli propose plutôt de bouger ou de sortir.",
         "https://www.ncbi.nlm.nih.gov/books/NBK566045/",
     ),
     ANSES(
@@ -81,8 +81,13 @@ data class Insight(val level: Level, val title: String, val detail: String, val 
 
 object HealthReport {
     private const val STUDY_MINUTES = 30
-    private const val WHO_WEEKLY_MINUTES = 150
     private const val STUDY_DECLINED_PERCENT = 36
+
+    /** En dessous, une nuit ne compte pas. Un choix, pas une étude : regarder une minute n'est pas scroller au lit. */
+    private const val NIGHT_MIN_MS = 10 * 60_000L
+
+    /** Temps sans blocage à partir duquel les chiffres de la semaine ne veulent plus dire grand-chose. */
+    private const val GAP_MS = 10 * 60_000L
 
     /**
      * @param days jours terminés, du plus ancien au plus récent, sans aujourd'hui.
@@ -91,17 +96,25 @@ object HealthReport {
     fun of(days: List<DayStats>): List<Insight> {
         val week = days.takeLast(7)
         if (week.isEmpty()) {
-            return listOf(Insight(Level.INFO, "Premier bilan demain", "Il faut au moins une journée complète pour analyser ton scroll."))
+            return listOf(Insight(Level.INFO, "Pas encore de bilan", "Il faut une journée complète. Celle de l'installation ne compte pas."))
         }
         val average = week.sumOf { it.millis } / week.size / 60_000.0
+        val gap = week.sumOf { it.unguardedMillis }
+        // Rassurer sur des chiffres incomplets serait pire que de ne rien dire.
+        fun Insight.careful() = if (gap >= GAP_MS && level == Level.GOOD) copy(level = Level.INFO) else this
         return listOfNotNull(
-            time(average, week.size),
-            night(week),
-            trend(days, average),
+            if (gap >= GAP_MS) incomplete(gap) else null,
+            time(average, week.size).careful(),
+            night(week).careful(),
+            trend(days, average)?.careful(),
             impulse(week),
-            projection(average),
         )
     }
+
+    private fun incomplete(gap: Long) = Insight(
+        Level.INFO, "Bilan incomplet",
+        "Le blocage a été éteint une partie de la semaine, et tu as passé ${(gap / 60_000.0).roundToInt()} min dans les applis pendant ce temps. Les chiffres qui suivent sont donc trop bas.",
+    )
 
     private fun time(average: Double, days: Int): Insight {
         val m = average.roundToInt()
@@ -125,9 +138,15 @@ object HealthReport {
     }
 
     private fun night(week: List<DayStats>): Insight {
-        val nights = week.count { it.nightMillis >= 60_000 }
-        if (nights == 0) return Insight(Level.GOOD, "Aucun scroll la nuit", "Rien pendant tes heures de sommeil.", Source.SLEEP)
-        val minutes = (week.sumOf { it.nightMillis } / nights / 60_000.0).roundToInt()
+        // La journée change à 4 h : la fin de la nuit est notée le lendemain.
+        val perNight = week.map { d -> d.nightMillis + (week.find { it.day == d.day.plusDays(1) }?.dawnMillis ?: 0) }
+        val long = perNight.filter { it >= NIGHT_MIN_MS }
+        val nights = long.size
+        if (nights == 0) {
+            return if (perNight.all { it < 60_000 }) Insight(Level.GOOD, "Aucun scroll la nuit", "Rien pendant tes heures de sommeil.", Source.SLEEP)
+            else Insight(Level.GOOD, "Presque rien la nuit", "Moins de 10 min à chaque fois.", Source.SLEEP)
+        }
+        val minutes = (long.sum() / nights / 60_000.0).roundToInt()
         return Insight(
             if (nights >= 3) Level.HIGH else Level.WATCH,
             if (nights == 1) "Scroll la nuit : 1 nuit sur ${week.size}" else "Scroll la nuit : $nights nuits sur ${week.size}",
@@ -156,16 +175,6 @@ object HealthReport {
             if (percent >= STUDY_DECLINED_PERCENT) Level.GOOD else Level.INFO,
             "Tu as renoncé $declined fois sur $shown",
             "Soit $percent % devant l'écran d'attente. Dans l'étude, c'était $STUDY_DECLINED_PERCENT %.", Source.FRICTION,
-        )
-    }
-
-    private fun projection(average: Double): Insight? {
-        if (average < 5) return null
-        val weekly = (average * 7).roundToInt()
-        val hours = (average * 365 / 60).roundToInt()
-        return Insight(
-            Level.INFO, "À ce rythme : $hours h par an",
-            "Ton scroll fait $weekly min par semaine. L'OMS conseille au moins $WHO_WEEKLY_MINUTES min d'activité physique modérée par semaine.", Source.WHO,
         )
     }
 }

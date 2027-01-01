@@ -2,7 +2,7 @@ package app.noscrool.core
 
 enum class TargetApp(val label: String, val packages: Set<String>) {
     INSTAGRAM("Instagram", setOf("com.instagram.android")),
-    TIKTOK("TikTok", setOf("com.zhiliaoapp.musically", "com.ss.android.ugc.trill")),
+    TIKTOK("TikTok", setOf("com.zhiliaoapp.musically", "com.ss.android.ugc.trill", "com.zhiliaoapp.musically.go")),
     YOUTUBE("YouTube", setOf("com.google.android.youtube"));
 
     companion object {

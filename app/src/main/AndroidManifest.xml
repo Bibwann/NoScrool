@@ -20,6 +20,7 @@
         <package android:name="com.instagram.android" />
         <package android:name="com.zhiliaoapp.musically" />
         <package android:name="com.ss.android.ugc.trill" />
+        <package android:name="com.zhiliaoapp.musically.go" />
         <package android:name="com.google.android.youtube" />
         <intent>
             <action android:name="android.view.InputMethod" />
@@ -48,6 +49,7 @@
             android:excludeFromRecents="true"
             android:exported="false"
             android:launchMode="singleTask"
+            android:screenOrientation="portrait"
             android:taskAffinity="app.noscrool.pause"
             android:theme="@style/PauseTheme" />
 
@@ -56,6 +58,7 @@
             android:excludeFromRecents="true"
             android:exported="false"
             android:launchMode="singleTask"
+            android:screenOrientation="portrait"
             android:taskAffinity="app.noscrool.off"
             android:theme="@style/PauseTheme"
             android:windowSoftInputMode="adjustResize" />

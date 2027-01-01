@@ -8,10 +8,31 @@
             android:viewportWidth="360"
             android:viewportHeight="342">
             <path
-                android:fillColor="@color/paper"
-                android:pathData="M206,0L322,0C325,40 319,78 323,112C306,121 292,106 276,117C258,127 242,108 228,118C219,124 211,118 205,121C209,80 203,40 206,0z" />
+                android:pathData="M196,32L360,32"
+                android:strokeWidth="10"
+                android:strokeColor="@color/metal"
+                android:strokeLineCap="round"
+                android:strokeLineJoin="round" />
             <path
-                android:pathData="M214,58.0h7M228,58.0h7M242,58.0h7M256,58.0h7M270,58.0h7M284,58.0h7M298,58.0h7M312,58.0h7"
+                android:fillColor="@color/paper"
+                android:pathData="M207,32L322,32C325,60 319,88 323,118C306,127 292,112 276,123C258,133 242,114 228,124C219,130 211,124 205,127C209,96 204,62 207,32z" />
+            <path
+                android:fillColor="@color/paper"
+                android:pathData="M206,4C244,1 288,1 322,4C327,22 327,44 322,62C288,65 244,65 206,62z" />
+            <path
+                android:fillColor="@color/paper_shadow"
+                android:pathData="M204,50C244,54 288,54 326,49C325,54 324,58 322,62C288,65 244,65 206,62z" />
+            <path
+                android:fillColor="@color/paper_light"
+                android:pathData="M190,33a16,29 0,1 1,32 0a16,29 0,1 1,-32 0z" />
+            <path
+                android:fillColor="@color/kraft"
+                android:pathData="M198,33a8,14 0,1 1,16 0a8,14 0,1 1,-16 0z" />
+            <path
+                android:fillColor="@color/kraft_hole"
+                android:pathData="M202,33a5,10 0,1 1,10 0a5,10 0,1 1,-10 0z" />
+            <path
+                android:pathData="M214,92.0h7M228,92.0h7M242,92.0h7M256,92.0h7M270,92.0h7M284,92.0h7M298,92.0h7M312,92.0h7"
                 android:strokeWidth="3"
                 android:strokeColor="@color/paper_shadow"
                 android:strokeLineCap="round"
@@ -54,7 +75,7 @@
                     <propertyValuesHolder android:propertyName="translateY" android:valueType="floatType">
                         <keyframe
                             android:fraction="0"
-                            android:value="-110"
+                            android:value="-70"
                             android:interpolator="@android:interpolator/fast_out_slow_in" />
                         <keyframe
                             android:fraction="0.55"
@@ -79,7 +100,7 @@
                     <propertyValuesHolder android:propertyName="rotation" android:valueType="floatType">
                         <keyframe
                             android:fraction="0"
-                            android:value="-16"
+                            android:value="-14"
                             android:interpolator="@android:interpolator/fast_out_slow_in" />
                         <keyframe
                             android:fraction="0.55"

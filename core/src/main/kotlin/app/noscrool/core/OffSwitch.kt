@@ -7,7 +7,12 @@ package app.noscrool.core
 object OffSwitch {
     private val PAGES = listOf("settings", "packageinstaller", "permissioncontroller", "securitycenter", "safecenter", "systemmanager")
     private val OTHERS = setOf("com.samsung.accessibility", "com.samsung.android.lool")
-    private val DANGER = listOf("desinstaller", "uninstall", "forcer l'arret", "forcer la fermeture", "force stop", "force close")
+    private val DANGER = listOf(
+        "desinstaller", "uninstall", "forcer l'arret", "forcer la fermeture", "force stop", "force close",
+        // Effacer les données remettrait le quota et les réglages à zéro.
+        "effacer les donnees", "supprimer les donnees", "effacer l'espace de stockage", "vider l'espace de stockage",
+        "clear storage", "clear data", "delete data",
+    )
 
     fun mayBeOn(pkg: String?): Boolean = pkg != null && (pkg in OTHERS || PAGES.any { it in pkg })
 

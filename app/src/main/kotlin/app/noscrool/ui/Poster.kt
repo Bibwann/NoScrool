@@ -3,9 +3,11 @@ package app.noscrool.ui
 import android.content.Context
 import android.graphics.drawable.Animatable
 import android.view.View
+import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
 import android.widget.ImageView
 import android.widget.ScrollView
+import android.widget.TextView
 import app.noscrool.R
 
 /** Une affiche : l'image posée sur le sol, et le texte dans le sol. */
@@ -15,13 +17,15 @@ fun Context.poster(drawable: Int, words: View): ScrollView {
         scaleType = ImageView.ScaleType.FIT_END
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         setPadding(dp(20), dp(44), dp(20), 0)
-        minimumHeight = dp(230)
+        minimumHeight = dp(130)
     }
     words.setBackgroundColor(getColor(R.color.floor))
     return ScrollView(this).apply {
         setBackgroundColor(context.getColor(R.color.wall))
         isFillViewport = true
-        isVerticalScrollBarEnabled = false
+        // Visible seulement si le texte dépasse, pour montrer qu'il y a une suite.
+        isScrollbarFadingEnabled = false
+        accessibilityPaneTitle = (words as? ViewGroup)?.children?.firstOrNull { it.isAccessibilityHeading }?.let { (it as TextView).text }
         addView(
             column().apply {
                 add(image, height = 0, weight = 1f)

@@ -54,7 +54,7 @@ fun Context.text(value: CharSequence, size: Float = 16f, color: Int = R.color.in
         textSize = size
         setTextColor(getColor(color))
         typeface = voice.typeface(context)
-        setLineSpacing(0f, if (voice == Voice.DISPLAY) 0.92f else 1.12f)
+        setLineSpacing(0f, if (voice == Voice.DISPLAY) 0.76f else 1.12f)
     }
 
 fun Context.title(value: CharSequence, size: Float = 25f, color: Int = R.color.ink): TextView =
@@ -127,9 +127,10 @@ fun <T : View> LinearLayout.add(view: T, top: Int = 0, width: Int = MATCH_PARENT
     return view
 }
 
-fun View.setEnabledLook(enabled: Boolean) {
+/** @param dim opacité quand c'est désactivé. Plus forte si le texte doit rester lu, comme un compte à rebours. */
+fun View.setEnabledLook(enabled: Boolean, dim: Float = 0.45f) {
     isEnabled = enabled
-    alpha = if (enabled) 1f else 0.45f
+    alpha = if (enabled) 1f else dim
 }
 
 fun plural(n: Int, one: String, many: String = one + "s"): String = "$n ${if (n < 2) one else many}"

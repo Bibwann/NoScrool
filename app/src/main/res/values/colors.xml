@@ -24,6 +24,9 @@
     <!-- Le fond de l'icône, le même jour et nuit. -->
     <color name="icon_wall">#2F62D0</color>
 
+    <!-- Les bandes de la semaine, à distinguer du papier et de l'encre. -->
+    <color name="strip">#2F62D0</color>
+
     <color name="bar">#141414</color>
     <color name="on_bar">#FFFFFF</color>
 </resources>

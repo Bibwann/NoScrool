@@ -9,8 +9,8 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 /** L'état partagé entre le service qui bloque et l'interface. À utiliser depuis le thread principal. */
-class Engine(val store: Store, private val currentZone: () -> ZoneId = ZoneId::systemDefault) {
-    private val zone: ZoneId get() = currentZone()
+class Engine(val store: Store, private val phoneZone: () -> ZoneId = ZoneId::systemDefault) {
+    private var zone: ZoneId = store.zone ?: phoneZone().also { store.zone = it }
     val guard: Guard
 
     /** Une appli surveillée est à l'écran : ce n'est pas le moment d'installer une mise à jour. */
@@ -20,7 +20,7 @@ class Engine(val store: Store, private val currentZone: () -> ZoneId = ZoneId::s
         val now = System.currentTimeMillis()
         val day = Day.of(now, zone)
         store.firstDay(day)
-        guard = Guard(currentZone, store.settings, store.day(day) ?: DayStats(day), store.pause) { old, new ->
+        guard = Guard({ zone }, store.settings, store.day(day) ?: DayStats(day), store.pause) { old, new ->
             store.save(old)
             store.day(new) ?: DayStats(new)
         }
@@ -31,13 +31,29 @@ class Engine(val store: Store, private val currentZone: () -> ZoneId = ZoneId::s
 
     fun today(now: Long = System.currentTimeMillis()): DayStats = guard.roll(now)
 
-    /** Applique les réglages assouplis quand leur jour est arrivé. */
+    /** Suit les changements de fuseau et de jour : applique les réglages assouplis quand leur jour est arrivé. */
     fun refresh(now: Long = System.currentTimeMillis()) {
+        followZone(now)
         val (wanted, from) = store.pending ?: return
         if (day(now) < from) return
         store.settings = wanted
         store.pending = null
         guard.settings = wanted
+    }
+
+    /** Changer de fuseau ne recharge pas le quota : le nouveau ne compte qu'à la fin de la journée entamée. */
+    private fun followZone(now: Long) {
+        val actual = phoneZone()
+        val at = store.zoneChangeAt
+        when {
+            actual == zone -> if (at != 0L) store.zoneChangeAt = 0
+            at == 0L -> store.zoneChangeAt = Day.nextStart(now, zone)
+            now >= at -> {
+                zone = actual
+                store.zone = actual
+                store.zoneChangeAt = 0
+            }
+        }
     }
 
     /** Ce que l'utilisateur a demandé, même si une partie n'arrive que demain. */

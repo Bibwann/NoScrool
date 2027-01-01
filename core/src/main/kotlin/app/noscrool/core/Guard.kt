@@ -55,6 +55,14 @@ class Guard(
     private var friend = false
     private var afterFriend = false
 
+    /** Vidéo arrivée par un lien d'une autre appli, et dernier moment où tu as scrollé après une comme ça. */
+    private var byLink = false
+    private var passedLinkAt = Long.MIN_VALUE / 2
+
+    /** Sorties de la vidéo d'un pote vers un profil ou un son, d'où l'on peut ouvrir d'autres vidéos. */
+    private var leftFriendAt = 0L
+    private var detours = 0
+
     private var gateOpen = false
     private var lastScrollingAt = 0L
     private var sessionMillis = 0L
@@ -71,6 +79,7 @@ class Guard(
         fromMessages = false
         friend = false
         afterFriend = false
+        leftFriendAt = 0L
         screen = Screen(Surface.OTHER)
         movePause(now, inside = app != null)
     }
@@ -93,9 +102,15 @@ class Guard(
                     afterFriend = false
                 }
 
-                Surface.REELS -> if (!friend || new.viaTab) {
-                    friend = (fromMessages && !new.viaTab) || now < friendLinkUntil
+                Surface.REELS -> if (friend && !new.viaTab) backToFriend(now) else {
+                    val sent = fromMessages && !new.viaTab
+                    // Scroller, repasser par WhatsApp et revenir sur l'onglet ne rend pas la suivante gratuite.
+                    val again = new.viaTab && now - passedLinkAt < LINK_AGAIN_MS
+                    byLink = !sent && now < friendLinkUntil && !again
+                    friend = sent || byLink
                     if (friend) today = roll(now).copy(friendVideos = today.friendVideos + 1)
+                    leftFriendAt = 0L
+                    detours = 0
                     fromMessages = false
                     friendLinkUntil = 0L
                 }
@@ -107,15 +122,26 @@ class Guard(
                     afterFriend = false
                 }
 
-                Surface.OTHER -> Unit
+                Surface.OTHER -> if (friend) leftFriendAt = now
             }
         }
         return decide(now)
     }
 
+    /** Aller voir le profil et revenir, c'est permis une fois. Ensuite, rien ne dit que c'est encore la même vidéo. */
+    private fun backToFriend(now: Long) {
+        val away = leftFriendAt != 0L && now - leftFriendAt > BLINK_MS
+        leftFriendAt = 0L
+        if (away && ++detours > MAX_DETOURS) {
+            friend = false
+            afterFriend = true
+        }
+    }
+
     fun onSwipe(now: Long): Decision {
         when (decide(now)) {
             Decision.FriendVideo -> {
+                if (byLink) passedLinkAt = now
                 friend = false
                 afterFriend = true
             }
@@ -189,7 +215,7 @@ class Guard(
     }
 
     private fun count(now: Long, scrolls: Int = 0, millis: Long = 0, paused: Boolean = false) {
-        today = today.add(app ?: return, scrolls, millis, paused, night = settings.inNightHours(now, zone))
+        today = today.add(app ?: return, scrolls, millis, paused, night = settings.inNightHours(now, zone), dawn = now - Day.start(now, zone) < HALF_DAY_MS)
     }
 
     private fun decide(now: Long): Decision {
@@ -233,7 +259,13 @@ class Guard(
     companion object {
         /** Après l'attente, tu peux aller répondre à un message et revenir sans la refaire. */
         const val GATE_MEMORY_MS = 3 * 60_000L
+        private const val HALF_DAY_MS = 12 * 3_600_000L
         const val FRIEND_LINK_MS = 8_000L
+        private const val LINK_AGAIN_MS = 5 * 60_000L
+
+        /** Un écran mal lu une fraction de seconde n'est pas une sortie. */
+        private const val BLINK_MS = 1_500L
+        private const val MAX_DETOURS = 1
 
         /** Un lien ouvert depuis ces applis compte comme une vidéo de pote. */
         val MESSENGERS = setOf(

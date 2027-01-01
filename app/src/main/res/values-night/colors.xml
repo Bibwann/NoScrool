@@ -18,6 +18,9 @@
     <color name="cat">#8D93A9</color>
     <color name="metal">#4B5680</color>
 
+    <!-- Les bandes de la semaine, à distinguer du papier et de l'encre. -->
+    <color name="strip">#34509E</color>
+
     <color name="bar">#080D22</color>
     <color name="on_bar">#F3E3E8</color>
 </resources>

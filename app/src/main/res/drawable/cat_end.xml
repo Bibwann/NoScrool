@@ -23,7 +23,7 @@
                 android:fillColor="@color/kraft_shadow"
                 android:pathData="M79,137C160,143 236,143 313,136C311,150 309,162 306,171C230,175 158,175 84,171z" />
             <path
-                android:pathData="M128,65C146,98 156,136 160,173M206,64C224,98 234,136 238,173M278,65C296,96 304,124 306,150"
+                android:pathData="M131,69C147,100 156,136 159,168M208,68C225,100 234,136 237,169M281,69C297,98 304,124 305,148"
                 android:strokeWidth="4"
                 android:strokeColor="@color/kraft_shadow"
                 android:strokeLineCap="round"
@@ -53,7 +53,7 @@
             </group>
             <path
                 android:fillColor="@color/cat"
-                android:pathData="M196,342C176,322 180,300 200,290L300,290C320,302 324,322 306,342z" />
+                android:pathData="M196,342C174,322 182,298 214,286L286,286C318,298 326,322 306,342z" />
             <path
                 android:fillColor="@color/cat"
                 android:pathData="M198,270C194,244 196,218 203,200C212,204 223,214 230,222C242,218 260,218 271,223C280,214 290,205 300,202C306,222 307,246 303,271C298,296 275,307 250,307C223,307 203,295 198,270z" />

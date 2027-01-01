@@ -71,7 +71,7 @@ class WeekBars(context: Context) : View(context), Lively {
         bars.forEachIndexed { i, d ->
             val x = left + slot * i + slot / 2
             val end = rod + (bottom - rod) * d.minutes / scale * grown(i)
-            paint.color = context.getColor(R.color.wall)
+            paint.color = context.getColor(R.color.strip)
             canvas.drawRect(x - half, rod, x + half, min(end, limit), paint)
             // Ce qui dépasse le repère est plus foncé.
             if (end > limit) {

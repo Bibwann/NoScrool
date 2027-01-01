@@ -13,8 +13,11 @@ import app.noscrool.R
 import app.noscrool.Usage
 import app.noscrool.guard.GuardService
 
-/** Un droit d'Android dont l'appli a besoin, son état réel, et comment le donner. */
-class Right(val name: String, val why: String, val isGiven: Boolean, val give: () -> Unit)
+/**
+ * Un droit d'Android, son état réel, et comment le donner.
+ * @param isNeeded sans lui, le blocage peut s'éteindre ou mal compter. Les autres sont facultatifs.
+ */
+class Right(val name: String, val why: String, val isGiven: Boolean, val isNeeded: Boolean, val give: () -> Unit)
 
 @SuppressLint("BatteryLife") // appli personnelle : c'est le droit qui évite que le téléphone coupe le blocage
 fun Activity.rights(): List<Right> {
@@ -27,29 +30,31 @@ fun Activity.rights(): List<Right> {
     return listOf(
         Right(
             "Accessibilité", "Pour voir quel écran est ouvert et poser le blocage.",
-            GuardService.isEnabled(this),
+            GuardService.isEnabled(this), isNeeded = true,
         ) { go(Settings.ACTION_ACCESSIBILITY_SETTINGS, aboutMe = false) },
         Right(
             "Batterie sans limite", "Sinon ton téléphone peut éteindre le blocage au bout de quelques heures.",
-            getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName),
+            getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName), isNeeded = true,
         ) { go(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS) },
         Right(
             "Temps d'utilisation", "Pour vérifier ton vrai temps, et voir ce qui passe quand le blocage est éteint.",
-            Usage.isAllowed(this),
+            Usage.isAllowed(this), isNeeded = true,
         ) { go(Settings.ACTION_USAGE_ACCESS_SETTINGS) },
         Right(
-            "Notifications", "Pour te prévenir si le blocage s'est éteint.",
+            "Notifications", "Facultatif. Pour te prévenir si le blocage s'est éteint.",
             Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED,
+            isNeeded = false,
         ) { if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 0) },
         Right(
-            "Installer des applis", "Pour que NoScrool se mette à jour tout seul.",
-            packageManager.canRequestPackageInstalls(),
+            "Installer des applis", "Facultatif. Pour que NoScrool se mette à jour tout seul.",
+            packageManager.canRequestPackageInstalls(), isNeeded = false,
         ) { go(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES) },
     )
 }
 
-fun Activity.rightsList(sheet: Sheet) = with(sheet) {
-    add(title("Droits"), top = 22)
+/** @param first la liste ouvre la page : elle prend le grand titre. */
+fun Activity.rightsList(sheet: Sheet, first: Boolean) = with(sheet) {
+    add(title("Droits", if (first) 40f else 25f), top = if (first) 0 else 22)
     rights().forEachIndexed { i, right ->
         add(
             row().apply {

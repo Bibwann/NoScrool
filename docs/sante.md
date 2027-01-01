@@ -9,6 +9,7 @@ Aucune autorité de santé ne fixe un nombre de scrolls ou de minutes par jour p
 | Attente de 8 s avec « Non merci » | Étude one sec (PNAS, 2023) pour le principe ; la durée est un choix |
 | Coupure de 15 min après 10 min | Choix de bon sens, aucune étude ne donne ces chiffres |
 | Nuit de 22 h 30 à 7 h | Études sur l'écran au lit ; les heures sont à adapter aux tiennes |
+| 3 pauses par jour | Choix pratique, aucune étude |
 | Assouplir attend le lendemain | Choix de conception, pour ne pas céder sur le moment |
 
 ## Les sources
@@ -17,9 +18,9 @@ Aucune autorité de santé ne fixe un nombre de scrolls ou de minutes par jour p
 
 *Essai randomisé.* 143 étudiants, 3 semaines. Ceux limités à 10 min par appli (30 min en tout : Facebook, Instagram, Snapchat) se sentaient moins seuls et moins déprimés que les autres.
 
-**Limites :** Petit groupe, étudiants seulement. Les auteurs disent que 30 min est pratique à mesurer, pas « le bon chiffre ». D'autres essais donnent des résultats plus mitigés.
+**Limites :** Petit groupe, étudiants seulement. 30 min est la dose testée, pas un seuil idéal, et d'autres essais donnent des résultats plus mitigés.
 
-**Dans l'appli :** Quota de 30 min par jour dans le réglage conseillé, 10 min en strict.
+**Dans l'appli :** Quota de 30 min par jour dans le réglage conseillé. Les 10 min du réglage strict n'ont pas été testées.
 
 [Source](https://penntoday.upenn.edu/news/social-media-use-increases-depression-and-loneliness)
 
@@ -37,7 +38,7 @@ Aucune autorité de santé ne fixe un nombre de scrolls ou de minutes par jour p
 
 *Essai randomisé.* 467 personnes, 2 semaines sans internet mobile : meilleure attention, meilleur moral. 91 % se sont améliorées sur au moins un des trois points mesurés.
 
-**Limites :** Très dur à tenir : seule une personne sur quatre a respecté la consigne jusqu'au bout.
+**Limites :** Très dur à tenir : seule une personne sur quatre a tenu au moins 10 jours sur 14.
 
 **Dans l'appli :** L'appli vise une limite tenable plutôt qu'une coupure totale.
 
@@ -45,11 +46,11 @@ Aucune autorité de santé ne fixe un nombre de scrolls ou de minutes par jour p
 
 ### Vidéos courtes et attention
 
-*Corrélation, pas une preuve de cause.* 71 études, 98 299 personnes : plus on regarde de vidéos courtes, moins bons sont l'attention et le contrôle de soi, et plus le stress et l'anxiété sont élevés.
+*Corrélation, pas une preuve de cause.* 71 études, 98 299 personnes : un usage intense ou compulsif des vidéos courtes va avec moins d'attention et de contrôle de soi, et plus de stress et d'anxiété.
 
-**Limites :** On ne sait pas si c'est la cause ou la conséquence. Le lien est surtout fort pour l'usage compulsif, moins pour le simple temps passé.
+**Limites :** On ne sait pas si c'est la cause ou la conséquence. Le lien est surtout net pour l'usage compulsif, faible pour le simple temps passé.
 
-**Dans l'appli :** Le nombre de scrolls est limité en plus du temps, et l'usage compulsif est suivi dans le bilan.
+**Dans l'appli :** Le nombre de scrolls est limité en plus du temps. Le bilan ne mesure pas l'usage compulsif.
 
 [Source](https://www.psypost.org/large-meta-analysis-links-tiktok-and-instagram-reels-to-poorer-cognitive-and-mental-health/)
 
@@ -57,9 +58,9 @@ Aucune autorité de santé ne fixe un nombre de scrolls ou de minutes par jour p
 
 *Corrélation, pas une preuve de cause.* 45 202 étudiants norvégiens : une heure d'écran de plus au lit va avec plus de symptômes d'insomnie (+59 % en rapport de cotes) et 24 min de sommeil en moins.
 
-**Limites :** On ne sait pas dans quel sens ça va. Une étude canadienne sur des adultes n'a pas trouvé de lien avec la durée du sommeil.
+**Limites :** On ne sait pas dans quel sens ça va. Le type d'activité ne changeait pas le lien : les messages au lit comptent aussi. Une étude canadienne sur des adultes n'a pas trouvé de lien avec la durée du sommeil.
 
-**Dans l'appli :** Scroll bloqué de 22 h 30 à 7 h. Les messages restent ouverts.
+**Dans l'appli :** Scroll bloqué de 22 h 30 à 7 h. Ces heures sont à adapter aux tiennes.
 
 [Source](https://www.frontiersin.org/news/2025/03/31/hours-screen-use-after-bed-increases-insomnia-risk-frontiers-psychiatry)
 
@@ -69,7 +70,7 @@ Aucune autorité de santé ne fixe un nombre de scrolls ou de minutes par jour p
 
 **Limites :** L'OMS ne fixe aucune limite chiffrée de temps assis ou d'écran pour les adultes : les preuves ne suffisent pas.
 
-**Dans l'appli :** Le bilan compare ton temps de scroll de la semaine à ces 150 min.
+**Dans l'appli :** Quand tu demandes une pause par ennui, l'appli propose plutôt de bouger ou de sortir.
 
 [Source](https://www.ncbi.nlm.nih.gov/books/NBK566045/)
 

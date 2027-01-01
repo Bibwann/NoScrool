@@ -20,7 +20,8 @@ fun Activity.healthPage(engine: Engine): Sheet = Sheet(this).apply {
     add(
         text(
             "Aucune autorité de santé ne fixe un nombre de scrolls ou de minutes pour les adultes. " +
-                "Les réglages de l'appli partent des études ci-dessous, pas d'un seuil médical.",
+                "Dans l'appli, seuls les 30 min par jour et le principe de l'attente viennent d'études. " +
+                "Le reste (60 scrolls, coupures, pauses, heures de nuit) est un choix pratique, à adapter.",
             16f, R.color.muted,
         ),
         top = 8,
@@ -31,12 +32,19 @@ fun Activity.healthPage(engine: Engine): Sheet = Sheet(this).apply {
     add(
         text(
             "L'appli ne remplace pas un avis médical. Si tu dors mal, si ton moral baisse ou si tu n'arrives pas à " +
-                "t'arrêter malgré toi, parles-en à un médecin. En France, entre 12 et 25 ans, les Consultations jeunes " +
-                "consommateurs reçoivent gratuitement, y compris pour les écrans.",
+                "t'arrêter malgré toi, parles-en à un médecin. À tout âge, un CSAPA (centre d'addictologie) suit aussi " +
+                "les addictions sans produit. Entre 12 et 25 ans, les Consultations jeunes consommateurs sont gratuites.",
             16f, R.color.muted,
         ),
         top = 20,
     )
+    fun call(label: String, number: String) = link(label) {
+        runCatching { startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number"))) }
+    }
+    add(text("Drogues info service t'oriente vers quelqu'un près de chez toi, gratuitement, de 8 h à 2 h.", 16f, R.color.muted), top = 14)
+    add(call("Appeler le 0 800 23 13 13", "0800231313"), width = WRAP_CONTENT)
+    add(text("Idées noires, pour toi ou un proche : le 3114 répond jour et nuit, gratuitement.", 16f, R.color.muted), top = 6)
+    add(call("Appeler le 3114", "3114"), width = WRAP_CONTENT)
 }
 
 private fun Activity.insight(i: Insight): View = column().apply {

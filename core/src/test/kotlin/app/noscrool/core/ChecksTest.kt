@@ -13,6 +13,7 @@ class ChecksTest {
     fun `le verrou reconnait les pages qui eteignent l'appli`() {
         assertTrue("page du service", here("NoScrool", "Utiliser NoScrool", "$about N'enregistre que des compteurs."))
         assertTrue("infos de l'appli", here("Infos sur l’appli", "NoScrool", "Ouvrir", "Désinstaller", "Forcer l’arrêt"))
+        assertTrue("stockage de l'appli", here("Stockage", "NoScrool", "Effacer les données", "Vider le cache"))
         assertTrue("en anglais", here("App info", "NoScrool", "Uninstall", "Force stop"))
         assertTrue("dialogue", here("NoScrool", "Voulez-vous désinstaller cette application ?"))
     }
