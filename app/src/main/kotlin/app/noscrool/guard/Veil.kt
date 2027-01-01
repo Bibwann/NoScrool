@@ -56,6 +56,8 @@ data class VeilInfo(
     val minutes: Int,
     val minutesMax: Int,
     val pausesLeft: Int,
+    /** On sait mener à ses messages depuis l'écran de blocage. */
+    val inbox: Boolean = true,
 ) {
     val scrollsLeft get() = (scrollsMax - scrolls).coerceAtLeast(0)
     val minutesLeft get() = (minutesMax - minutes).coerceAtLeast(0)
@@ -209,7 +211,7 @@ class Veil(private val service: AccessibilityService, private val actions: VeilA
         ): Int {
             val left = "Il te reste ${plural(info.scrollsLeft, "scroll")} et ${info.minutesLeft} min aujourd'hui."
             words.say(
-                if (d.afterFriend) "C'était la vidéo de ton pote" else "Tu veux scroller ?",
+                if (d.afterFriend) info.app.gift() else "Tu veux scroller ?",
                 if (d.afterFriend) "La suite, c'est du scroll. $left" else left,
             )
             words.add(
@@ -218,7 +220,7 @@ class Veil(private val service: AccessibilityService, private val actions: VeilA
                 top = 22,
             )
             val go = words.add(c.button("", false, wall = true) { actions.acceptGate() }, top = 10)
-            if (!d.afterFriend && info.app != TargetApp.YOUTUBE) {
+            if (!d.afterFriend && !info.app.isMostlyFree && info.inbox) {
                 words.add(c.link("Aller à mes messages", wall = true) { actions.goToMessages() }, top = 4, width = WRAP_CONTENT).center()
             }
 
@@ -241,16 +243,17 @@ class Veil(private val service: AccessibilityService, private val actions: VeilA
                 BlockReason.NIGHT -> Triple(R.drawable.cat_sleep, "Fermé pour la\u00A0nuit", "Le scroll rouvre à $at. Tes messages restent ouverts.")
                 BlockReason.BREAK -> Triple(R.drawable.cat_back, "Fais une coupure", "Tu scrolles depuis un moment. Tu pourras reprendre à $at.")
             }
-            if (d.afterFriend) words.say("C'était la vidéo de ton pote", "La suite, c'est du scroll. $detail") else words.say(title, detail)
-            words.add(
+            if (d.afterFriend) words.say(info.app.gift(), "La suite, c'est du scroll. $detail") else words.say(title, detail)
+            val stays = d.afterFriend || info.app.isMostlyFree || info.inbox
+            if (stays) words.add(
                 when {
                     d.afterFriend -> c.button("Retour à la conversation", true, wall = true) { actions.goBack() }
-                    info.app == TargetApp.YOUTUBE -> c.button("Retour à YouTube", true, wall = true) { actions.goBack() }
+                    info.app.isMostlyFree -> c.button("Retour à ${info.app.label}", true, wall = true) { actions.goBack() }
                     else -> c.button("Aller à mes messages", true, wall = true) { actions.goToMessages() }
                 },
                 top = 22,
             )
-            words.add(c.button("Quitter ${info.app.label}", false, wall = true) { actions.leave() }, top = 10)
+            words.add(c.button("Quitter ${info.app.label}", !stays, wall = true) { actions.leave() }, top = if (stays) 10 else 22)
             if (info.pausesLeft > 0) {
                 words.add(
                     c.link("Demander une pause (${plural(info.pausesLeft, "restante")})", wall = true) { actions.askPause() },
@@ -259,6 +262,8 @@ class Veil(private val service: AccessibilityService, private val actions: VeilA
             }
             return if (d.afterFriend) R.drawable.cat_gift else picture
         }
+
+        private fun TargetApp.gift() = if (isVideo) "C'était la vidéo de ton pote" else "C'était le post de ton pote"
 
         private fun LinearLayout.say(title: String, detail: String) {
             add(context.title(title, 42f, R.color.on_wall))

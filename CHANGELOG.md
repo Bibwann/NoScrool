@@ -1,5 +1,11 @@
 # Changements
 
+## 1.17
+
+- 24 applis de plus : Snapchat, Facebook, X (Twitter), Threads, Reddit, Pinterest, Twitch, LinkedIn, Bluesky, Mastodon, Tumblr, 9GAG, Lemon8, RedNote, Kwai, Likee, Triller, Douyin, Bilibili, Dailymotion, Imgur, Quora, VK et Weibo. Leurs sites aussi, dans le navigateur.
+- Sur un téléphone déjà installé, elles ne sont regardées qu'après ton accord, demandé dans Aujourd'hui.
+- Une appli décochée n'est plus lue du tout.
+
 ## 1.16
 
 - NoScrool s'appelle maintenant Scrouleau. Les téléphones déjà installés se mettent à jour comme avant.

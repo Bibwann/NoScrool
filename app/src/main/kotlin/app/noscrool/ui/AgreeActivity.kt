@@ -8,7 +8,9 @@ import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import app.noscrool.Edition
 import app.noscrool.Engine
 import app.noscrool.R
+import app.noscrool.core.TargetApp
 import app.noscrool.guard.GuardService
+import app.noscrool.names
 
 /** Ce que l'appli lit à l'écran, dit clairement avant d'ouvrir les réglages d'accessibilité. */
 class AgreeActivity : Activity() {
@@ -21,7 +23,10 @@ class AgreeActivity : Activity() {
             add(say("Ça sert à compter tes scrolls et à poser l'écran de blocage. Il garde des compteurs par jour, sur ton téléphone. Tes messages et tes écrans ne sont ni enregistrés, ni envoyés, ni partagés."), top = 12)
             add(
                 button("J'accepte", true, wall = true) {
-                    Engine.get(context).run { store.agreedAt = now() }
+                    Engine.get(context).run {
+                        store.agreedAt = now()
+                        store.appsSeen = TargetApp.entries.size
+                    }
                     // Déjà coché dans Android : il n'y a plus rien à faire là-bas.
                     startActivity(
                         if (GuardService.isAllowed(context)) Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -45,8 +50,8 @@ class AgreeActivity : Activity() {
     }
 
     private fun seen() = listOfNotNull(
-        "quel écran est ouvert dans Instagram, TikTok et YouTube, et quand tu fais défiler",
-        "l'adresse affichée dans ton navigateur, pour y reconnaître ces trois sites",
+        "quel écran est ouvert dans les applis à scroll, et quand tu fais défiler : ${TargetApp.entries.names()} (toutes dans Confidentialité)",
+        "l'adresse affichée dans ton navigateur, pour y reconnaître leurs sites",
         if (Edition.GUARDS_SETTINGS) "dans les réglages d'Android, si la page ouverte sert à éteindre Scrouleau" else null,
     )
 

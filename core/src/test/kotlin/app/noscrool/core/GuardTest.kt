@@ -544,4 +544,50 @@ class HealthReportTest {
         val quick = HealthReport.of(List(7) { day(it, 20, 1) })
         assertTrue(quick.any { it.title == "Presque rien la nuit" && it.level == Level.GOOD })
     }
+
+    @Test
+    fun `le quota est commun a toutes les applis`() {
+        val p = Phone(Settings(gateSeconds = 0, scrollsPerDay = 3))
+        p.open("com.twitter.android")
+        assertEquals(Decision.Scrolling, p.see(Screen(Surface.FEED, viaTab = true)))
+        p.swipe()
+        p.open("com.snapchat.android")
+        assertEquals(Decision.Idle, p.see(Screen(Surface.MESSAGES, viaTab = true)))
+        p.see(REELS_TAB)
+        p.swipe()
+        p.open("com.reddit.frontpage")
+        p.see(Screen(Surface.FEED, viaTab = true))
+        assertIs<Decision.Blocked>(p.swipe())
+        assertEquals(mapOf(TargetApp.X to 1, TargetApp.SNAPCHAT to 1, TargetApp.REDDIT to 1), p.guard.today.perApp.mapValues { it.value.scrolls })
+    }
+
+    @Test
+    fun `les options d'Instagram ne touchent pas les autres fils`() {
+        val s = Settings(limitFeed = false, limitExplore = false)
+        assertFalse(s.watches(TargetApp.INSTAGRAM, Surface.FEED))
+        assertTrue(s.watches(TargetApp.X, Surface.FEED))
+    }
+
+    @Test
+    fun `un lien recu dans Snapchat passe, sauf en sortant de Spotlight`() {
+        val p = Phone(Settings(gateSeconds = 0, scrollsPerDay = 0))
+        p.open("com.snapchat.android")
+        p.see(OTHER)
+        p.open(TT)
+        assertEquals(Decision.FriendVideo, p.see(Screen(Surface.REELS)))
+
+        p.open("com.snapchat.android")
+        p.see(REELS_TAB)
+        p.open(TT)
+        assertIs<Decision.Blocked>(p.see(Screen(Surface.REELS)))
+    }
+
+    @Test
+    fun `une appli decochee n'est pas lue, et ses liens restent ceux d'un pote`() {
+        val p = Phone(Settings(gateSeconds = 0, scrollsPerDay = 0, apps = setOf(TargetApp.TIKTOK)))
+        p.open(IG)
+        assertEquals(Decision.Idle, p.see(REELS_TAB))
+        p.open(TT)
+        assertEquals(Decision.FriendVideo, p.see(Screen(Surface.REELS)))
+    }
 }

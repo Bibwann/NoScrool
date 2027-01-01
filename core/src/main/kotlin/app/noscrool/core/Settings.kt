@@ -25,10 +25,13 @@ data class Settings(
     /** Éteindre l'appli demande un effort, même en passant par les réglages d'Android. */
     val lock: Boolean = true,
 ) {
+    /** L'appli de ce paquet, si tu as choisi de la surveiller. Les autres ne sont pas lues du tout. */
+    fun watched(pkg: String?): TargetApp? = TargetApp.of(pkg)?.takeIf { it in apps }
+
     fun watches(app: TargetApp, surface: Surface): Boolean = app in apps && when (surface) {
         Surface.REELS -> true
-        Surface.FEED -> limitFeed
-        Surface.EXPLORE -> limitExplore
+        Surface.FEED -> limitFeed || app != TargetApp.INSTAGRAM
+        Surface.EXPLORE -> limitExplore || app != TargetApp.INSTAGRAM
         Surface.MESSAGES, Surface.OTHER -> false
     }
 

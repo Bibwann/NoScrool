@@ -5,6 +5,7 @@ import app.noscrool.core.Day
 import app.noscrool.core.DayStats
 import app.noscrool.core.Guard
 import app.noscrool.core.Settings
+import app.noscrool.core.TargetApp
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -23,6 +24,7 @@ class Engine(
     init {
         val now = now()
         val day = Day.of(now, zone)
+        meetNewApps()
         store.firstDay(day)
         store.forgetOld(day)
         guard = Guard({ zone }, store.settings, store.day(day) ?: DayStats(day), store.pause) { old, new ->
@@ -31,6 +33,27 @@ class Engine(
             store.day(new) ?: DayStats(new)
         }
         refresh(now)
+    }
+
+    /** Ton accord ne couvre que les applis citées ce jour-là : celles arrivées depuis attendent un oui. */
+    private fun meetNewApps() {
+        if (store.appsSeen != 0) return
+        val agreed = store.agreedAt != 0L
+        fun Settings.fit() = copy(
+            apps = TargetApp.entries.filter { if (it.ordinal < TargetApp.FIRST) it in apps else !agreed }.toSet(),
+        )
+        store.settings = store.settings.fit()
+        store.pending = store.pending?.let { (wanted, from) -> wanted.fit() to from }
+        store.appsSeen = if (agreed) TargetApp.FIRST else TargetApp.entries.size
+    }
+
+    /** Les applis ajoutées depuis ton accord, et pas encore choisies. */
+    fun newApps(): List<TargetApp> =
+        if (store.agreedAt == 0L) emptyList() else TargetApp.entries.drop(store.appsSeen).filter { it !in wanted.apps }
+
+    fun answerNewApps(yes: Boolean) {
+        if (yes) request(wanted.copy(apps = wanted.apps + newApps()))
+        store.appsSeen = TargetApp.entries.size
     }
 
     /** L'heure qui fait foi pour le quota, la nuit et les pauses. */
@@ -96,11 +119,11 @@ class Engine(
 
     /** Temps passé aujourd'hui dans les applis depuis le dernier signe de vie du blocage. */
     fun unguardedSince(context: Context, now: Long = now()): Long =
-        if (store.aliveAt == 0L) 0 else Usage.millis(context, maxOf(store.aliveAt, Day.start(now, zone)), now)
+        if (store.aliveAt == 0L) 0 else Usage.millis(context, guard.settings.apps, maxOf(store.aliveAt, Day.start(now, zone)), now)
 
     /** Temps total dans les applis aujourd'hui, messages et vidéos normales compris. */
     fun totalToday(context: Context, now: Long = now()): Long =
-        Usage.millis(context, Day.start(now, zone), now)
+        Usage.millis(context, guard.settings.apps, Day.start(now, zone), now)
 
     companion object {
         private const val FREE_MS = 30 * 60_000L

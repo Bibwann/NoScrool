@@ -75,9 +75,13 @@ class Guard(
     fun onForeground(now: Long, newPkg: String) {
         friendLimit = FRIEND_MS
         if (newPkg == pkg) return
-        val wasTalking = pkg in MESSENGERS || (app != null && fromMessages)
+        val wasTalking = when {
+            app != null -> fromMessages || pkg in MESSENGERS && !screen.surface.scrolls
+            // Une appli que tu ne surveilles pas n'est pas lue : on ne sait pas si c'était une conversation.
+            else -> pkg in MESSENGERS || TargetApp.of(pkg)?.inbox != null
+        }
         pkg = newPkg
-        app = TargetApp.of(newPkg)
+        app = settings.watched(newPkg)
         friendLinkUntil = if (wasTalking) now + FRIEND_LINK_MS else 0L
         fromMessages = false
         friend = false

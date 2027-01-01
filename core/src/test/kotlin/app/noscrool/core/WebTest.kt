@@ -38,6 +38,23 @@ class WebTest {
     }
 
     @Test
+    fun `reconnait les autres sites`() {
+        listOf(
+            "x.com/home", "twitter.com", "www.facebook.com", "reddit.com/r/france/", "fr.pinterest.com/pin/123", "www.linkedin.com/feed/",
+            "bsky.app", "threads.com", "9gag.com/gag/abc", "www.tumblr.com/dashboard", "xiaohongshu.com/explore",
+        ).forEach { assertEquals(Surface.FEED, surface(it), it) }
+        listOf("facebook.com/reel/42", "www.facebook.com/reels/", "snapchat.com/spotlight/abc").forEach { assertEquals(Surface.REELS, surface(it), it) }
+        listOf("x.com/messages/12", "facebook.com/messages/t/1", "web.snapchat.com", "linkedin.com/messaging/", "reddit.com/chat").forEach {
+            assertEquals(Surface.MESSAGES, surface(it), it)
+        }
+        listOf("x.com/pote/status/12", "reddit.com/r/france/comments/abc/titre", "reddit.com/r/france/s/abc", "facebook.com/groups/12", "linkedin.com", "snapchat.com/add/pote").forEach {
+            assertEquals(Surface.OTHER, surface(it), it)
+        }
+        listOf("netflix.com", "fox.com", "lemonde.fr").forEach { assertNull(Web.page(it), it) }
+        assertEquals("42", Web.page("facebook.com/reel/42")?.video)
+    }
+
+    @Test
     fun `une adresse n'est pas une recherche`() {
         assertTrue(Web.isAddress("lemonde.fr"))
         assertTrue(Web.isAddress("https://exemple.org/a?b=c"))

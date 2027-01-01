@@ -58,6 +58,11 @@ class Store(context: Context) {
         get() = prefs.getLong("agreedAt", 0)
         set(value) = prefs.edit().putLong("agreedAt", value).apply()
 
+    /** Nombre d'applis surveillables que l'appli connaissait à ton dernier accord. 0 = avant qu'on le note. */
+    var appsSeen: Int
+        get() = prefs.getInt("appsSeen", 0)
+        set(value) = prefs.edit().putInt("appsSeen", value).apply()
+
     /** Dernier signe de vie du blocage. 0 = jamais allumé. */
     var aliveAt: Long
         get() = prefs.getLong("aliveAt", 0)

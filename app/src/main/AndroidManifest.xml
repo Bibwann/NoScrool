@@ -11,12 +11,49 @@
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 
     <queries>
+        <!-- Les applis surveillées : voir TargetApp. -->
         <package android:name="com.instagram.android" />
         <package android:name="com.instagram.lite" />
         <package android:name="com.zhiliaoapp.musically" />
         <package android:name="com.ss.android.ugc.trill" />
         <package android:name="com.zhiliaoapp.musically.go" />
         <package android:name="com.google.android.youtube" />
+        <package android:name="app.revanced.android.youtube" />
+        <package android:name="com.snapchat.android" />
+        <package android:name="com.facebook.katana" />
+        <package android:name="com.facebook.lite" />
+        <package android:name="com.twitter.android" />
+        <package android:name="com.twitter.android.lite" />
+        <package android:name="com.instagram.barcelona" />
+        <package android:name="com.reddit.frontpage" />
+        <package android:name="com.pinterest" />
+        <package android:name="com.pinterest.twa" />
+        <package android:name="tv.twitch.android.app" />
+        <package android:name="com.linkedin.android" />
+        <package android:name="xyz.blueskyweb.app" />
+        <package android:name="org.joinmastodon.android" />
+        <package android:name="com.keylesspalace.tusky" />
+        <package android:name="com.tumblr" />
+        <package android:name="com.ninegag.android.app" />
+        <package android:name="com.bd.nproject" />
+        <package android:name="com.xingin.xhs" />
+        <package android:name="com.kwai.video" />
+        <package android:name="com.kwai.bulldog" />
+        <package android:name="com.smile.gifmaker" />
+        <package android:name="video.like" />
+        <package android:name="video.like.lite" />
+        <package android:name="co.triller.droid" />
+        <package android:name="com.ss.android.ugc.aweme" />
+        <package android:name="com.ss.android.ugc.aweme.lite" />
+        <package android:name="tv.danmaku.bili" />
+        <package android:name="com.bstar.intl" />
+        <package android:name="com.dailymotion.dailymotion" />
+        <package android:name="com.imgur.mobile" />
+        <package android:name="com.quora.android" />
+        <package android:name="com.vkontakte.android" />
+        <package android:name="com.sina.weibo" />
+        <!-- Messenger, pour « Aller à mes messages » depuis Facebook. -->
+        <package android:name="com.facebook.orca" />
         <intent>
             <action android:name="android.view.InputMethod" />
         </intent>

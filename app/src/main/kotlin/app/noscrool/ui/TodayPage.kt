@@ -11,7 +11,10 @@ import app.noscrool.R
 import app.noscrool.Usage
 import app.noscrool.core.AppUse
 import app.noscrool.core.DayStats
+import app.noscrool.core.TargetApp
 import app.noscrool.guard.GuardService
+import app.noscrool.installedApps
+import app.noscrool.names
 import java.text.DateFormat
 import java.time.format.TextStyle
 import java.util.Date
@@ -33,7 +36,12 @@ fun Activity.todayPage(engine: Engine): Sheet = Sheet(this).apply {
     if (!on) setup(this)
     else if (GuardService.running == null) crashed(this)
     if (!on || GuardService.running == null) perforation()
-    remaining(engine, today, if (on && GuardService.running != null) 8 else 24)
+    val news = engine.newApps()
+    if (on && news.isNotEmpty()) {
+        newApps(this, engine, news)
+        perforation()
+    }
+    remaining(engine, today, if (on && GuardService.running != null && news.isEmpty()) 8 else 24)
 
     // Éteint, une pause ne servirait qu'à en gaspiller une.
     if (on) band(R.color.kraft) { pauseBlock(engine, now) } else perforation()
@@ -47,7 +55,11 @@ fun Activity.todayPage(engine: Engine): Sheet = Sheet(this).apply {
     }
 
     add(heading("Aujourd'hui", R.drawable.st_telephone), top = 22)
-    engine.guard.settings.apps.sortedBy { it.ordinal }.forEachIndexed { i, app ->
+    val here = installedApps()
+    val shown = engine.guard.settings.apps.filter { it in here || it in today.perApp }
+        // Rien d'installé, rien d'ouvert : les principales, pour montrer ce qui sera compté.
+        .ifEmpty { engine.guard.settings.apps.filter { it.ordinal < TargetApp.FIRST } }
+    shown.sortedBy { it.ordinal }.forEachIndexed { i, app ->
         val use = today.perApp[app] ?: AppUse()
         add(line(app.label, "${plural(use.scrolls, "scroll")}, ${minutes(use.millis)} min"), top = if (i == 0) 8 else 12)
         add(Bar(context, ratio(use.scrolls, engine.guard.settings.scrollsPerDay)), top = 6, height = dp(10))
@@ -76,6 +88,29 @@ fun Activity.todayPage(engine: Engine): Sheet = Sheet(this).apply {
     describe(bars.last())
     add(WeekBars(context).apply { this.bars = bars; onSelect = ::describe }, top = 14)
     add(caption, top = 10)
+}
+
+/** Sur un téléphone déjà installé, les nouvelles applis ne sont regardées qu'après un oui. */
+private fun Activity.newApps(sheet: Sheet, engine: Engine, news: List<TargetApp>) = with(sheet) {
+    val here = installedApps().filter { it in news }
+    val others = news.size - here.size
+    add(title("Et les autres applis ?", 30f), top = if (GuardService.running == null) 22 else 0)
+    add(
+        text(
+            "Scrouleau sait maintenant limiter " + (if (here.isEmpty()) news.names() else here.names()) +
+                (if (here.isEmpty() || others == 0) "." else ". ${plural(others, "autre suivra", "autres suivront")} si tu les installes, et sur leurs sites."),
+            17f,
+        ),
+        top = 8,
+    )
+    add(text("Il regardera quel écran y est ouvert, comme pour Instagram. Tes messages restent libres, et rien ne quitte ton téléphone.", 17f), top = 6)
+    fun answer(yes: Boolean) {
+        engine.answerNewApps(yes)
+        (context as? MainActivity)?.render()
+    }
+    add(button("Les limiter aussi", true) { answer(true) }, top = 16)
+    add(button("Non merci", false) { answer(false) }, top = 10)
+    add(text("Tu peux choisir appli par appli dans Réglages.", 16f, R.color.muted), top = 10)
 }
 
 /** Coché dans les réglages mais pas en marche. Juste après un démarrage, Android met quelques secondes. */

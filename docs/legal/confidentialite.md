@@ -8,9 +8,11 @@ Scrouleau ne collecte aucune donnée personnelle. Il n'y a ni compte, ni publici
 
 Scrouleau utilise le service d'accessibilité d'Android, après ton accord, pour :
 
-- reconnaître l'écran ouvert dans Instagram, TikTok et YouTube (identifiants techniques et nom des onglets) et compter les défilements
-- lire l'adresse affichée par ton navigateur, pour y reconnaître ces trois sites ; les autres adresses sont oubliées aussitôt
+- reconnaître l'écran ouvert dans les applis que tu as choisi de limiter et compter les défilements. Pour ça, elle lit des identifiants techniques, le nom des onglets, le titre de l'écran et l'aide du champ où l'on écrit. Une appli que tu décoches n'est plus lue
+- lire l'adresse affichée par ton navigateur, pour y reconnaître les sites de ces applis ; les autres adresses sont oubliées aussitôt
 - dans la version directe seulement, vérifier si la page ouverte dans les réglages d'Android sert à éteindre ou désinstaller Scrouleau
+
+Les applis concernées : Instagram, TikTok, YouTube, Snapchat, Facebook, X (Twitter), Threads, Reddit, Pinterest, Twitch, LinkedIn, Bluesky, Mastodon, Tumblr, 9GAG, Lemon8, RedNote, Kwai, Likee, Triller, Douyin, Bilibili, Dailymotion, Imgur, Quora, VK et Weibo.
 
 Le contenu de tes messages, de tes vidéos et des pages web n'est ni enregistré, ni envoyé, ni partagé.
 
@@ -27,7 +29,7 @@ Si tu lances le diagnostic, l'appli note pendant deux minutes des identifiants t
 ## Les droits demandés
 
 - **Accessibilité** : voir ce qui est décrit plus haut et poser l'écran de blocage
-- **Temps d'utilisation** : vérifier le temps passé dans les trois applis, même quand le blocage était éteint
+- **Temps d'utilisation** : vérifier le temps passé dans ces applis, même quand le blocage était éteint
 - **Batterie** : éviter que le téléphone éteigne le blocage
 - **Notifications**, facultatif : te prévenir si le blocage s'est éteint
 - **Internet** et **installation d'applis**, version directe seulement : chercher et installer les mises à jour
@@ -44,7 +46,7 @@ La version directe demande à GitHub, deux fois par jour, s'il existe une nouvel
 
 Tes données sont sur ton téléphone et nulle part ailleurs : tu les vois dans l'appli, et désinstaller Scrouleau les efface toutes. L'éditeur ne peut ni les consulter, ni les corriger, ni les supprimer à ta place, puisqu'il ne les a pas.
 
-Une question ? Écris sur [la page du projet](https://github.com/bibwann/NoScrool/issues). Cette page est publique : n'y mets rien de personnel. Tu peux aussi t'adresser à la [CNIL](https://www.cnil.fr).
+Une question ? Écris sur [la page du projet](https://github.com/Bibwann/Scrouleau/issues). Cette page est publique : n'y mets rien de personnel. Tu peux aussi t'adresser à la [CNIL](https://www.cnil.fr).
 
 ## Changements
 

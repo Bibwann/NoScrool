@@ -1,6 +1,7 @@
 package app.noscrool
 
 import android.content.ComponentName
+import android.content.pm.PackageInfo
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Insets
@@ -34,6 +35,7 @@ import app.noscrool.ui.legalPage
 import app.noscrool.ui.openAccessibility
 import app.noscrool.ui.settingsPage
 import app.noscrool.ui.todayPage
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -66,6 +68,52 @@ class ScreensTest {
         override fun leave() { calls += "leave" }
         override fun askPause() { calls += "pause" }
         override fun turnOff() { calls += "off" }
+    }
+
+    private fun install(vararg apps: TargetApp) = apps.forEach { app ->
+        shadowOf(activity.packageManager).installPackage(PackageInfo().apply { packageName = app.packages.first() })
+    }
+
+    @Test
+    fun `une mise a jour propose les nouvelles applis, et ne force rien`() {
+        install(TargetApp.INSTAGRAM, TargetApp.YOUTUBE, TargetApp.SNAPCHAT, TargetApp.FACEBOOK, TargetApp.X)
+        val store = Store(activity)
+        store.agreedAt = 1
+        store.appsSeen = 0
+        Engine.get(activity).store.agreedAt = 1
+        Settings.Secure.putString(
+            activity.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+            ComponentName(activity, GuardService::class.java).flattenToString(),
+        )
+        val e = engine()
+        val page = shot("nouvelles-applis", activity.todayPage(e))
+        page.find("Les limiter aussi").performClick()
+        assertTrue(TargetApp.SNAPCHAT in e.guard.settings.apps)
+        assertFalse(texts(shot("nouvelles-applis-oui", activity.todayPage(e))).any { it.text.startsWith("Les limiter") })
+        val before = texts(shot("reglages-applis", activity.settingsPage(e)))
+        assertTrue(before.any { it.text == "Facebook" } && before.none { it.text == "Reddit" })
+        activity.allApps = true
+        assertTrue(texts(shot("reglages-toutes", activity.settingsPage(e))).any { it.text == "Reddit" })
+    }
+
+    @Test
+    fun `chaque appli a une sortie qui lui va`() {
+        val until = LocalDate.now().plusDays(1).atTime(7, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        fun words(app: TargetApp, inbox: Boolean, d: Decision) = texts(
+            shot("bloque-${app.name.lowercase()}", Veil.content(activity, d, VeilInfo(app, 60, 60, 19, 30, 2, inbox), actions, Handler(Looper.getMainLooper())), 2100),
+        ).map { it.text.toString() }
+        val end = Decision.Blocked(BlockReason.SCROLLS, until, false)
+        assertTrue("Retour à Snapchat" in words(TargetApp.SNAPCHAT, true, end))
+        assertTrue("Aller à mes messages" in words(TargetApp.X, true, end))
+        val pins = words(TargetApp.PINTEREST, false, end)
+        assertTrue("Quitter Pinterest" in pins && "Aller à mes messages" !in pins)
+        assertTrue(words(TargetApp.REDDIT, true, Decision.Gate(8, true)).any { it.startsWith("C’était le post") })
+    }
+
+    /** Le moteur est partagé par toute l'appli, donc aussi d'un test à l'autre. */
+    @After
+    fun forgetAgreement() {
+        Engine.get(activity).store.agreedAt = 0
     }
 
     private fun engine(): Engine {

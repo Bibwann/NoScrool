@@ -26,6 +26,9 @@ class MainActivity : Activity() {
 
     private val engine by lazy { Engine.get(this) }
     private var page = Page.TODAY
+
+    /** Dans Réglages, montrer aussi les applis qui ne sont pas sur le téléphone. */
+    var allApps = false
     private lateinit var roll: RollHeader
     private lateinit var paper: FrameLayout
     private lateinit var end: FrameLayout

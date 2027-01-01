@@ -22,8 +22,10 @@ import app.noscrool.Edition
 import app.noscrool.Engine
 import app.noscrool.R
 import app.noscrool.core.Decision
+import app.noscrool.core.Kind
 import app.noscrool.core.OffSwitch
 import app.noscrool.core.ScreenClassifier
+import app.noscrool.core.Settings
 import app.noscrool.core.Sight
 import app.noscrool.core.Surface
 import app.noscrool.core.SwipeCounter
@@ -64,7 +66,7 @@ class GuardService : AccessibilityService(), VeilActions {
     private var activity: String? = null
     private var surface = Surface.OTHER
 
-    /** La page ouverte dans le navigateur, si c'est un des trois sites. */
+    /** La page ouverte dans le navigateur, si c'est un des sites surveillés. */
     private var web: WebPage? = null
     private var webScrollY = 0
 
@@ -147,7 +149,7 @@ class GuardService : AccessibilityService(), VeilActions {
         when (event.eventType) {
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
                 if (from == SYSTEM_UI || from in keyboards) return
-                val target = TargetApp.of(from) != null
+                val target = guard.settings.watched(from) != null
                 // Nos propres fenêtres de blocage ne comptent pas comme "l'appli a changé".
                 val isActivity = (target || from == packageName) && isActivity(from, event.className?.toString())
                 if (from == packageName && !isActivity) return
@@ -163,7 +165,7 @@ class GuardService : AccessibilityService(), VeilActions {
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> when {
                 from == pkg -> if (app != null || onWeb()) refreshSoon() else checkOffSwitch()
                 // Écran partagé avec les réglages : tu es repassé sur la vidéo.
-                TargetApp.of(from) != null && rootInActiveWindow?.packageName?.toString() == from -> foreground(from)
+                guard.settings.watched(from) != null && rootInActiveWindow?.packageName?.toString() == from -> foreground(from)
             }
             AccessibilityEvent.TYPE_VIEW_SCROLLED -> if (from == pkg) onScrolled(event)
         }
@@ -183,7 +185,7 @@ class GuardService : AccessibilityService(), VeilActions {
         visit++
         inFront = false
         decision = Decision.Idle
-        app = TargetApp.of(new)
+        app = guard.settings.watched(new)
         activity = null
         surface = Surface.OTHER
         read = null
@@ -212,12 +214,12 @@ class GuardService : AccessibilityService(), VeilActions {
     }
 
     /** Ce qu'il faut savoir pour lire l'écran hors du fil principal. */
-    private class Ask(val visit: Int, val pkg: String?, val activity: String?, val web: Boolean, val onPage: Boolean, val full: Boolean)
+    private class Ask(val visit: Int, val pkg: String?, val activity: String?, val settings: Settings, val onPage: Boolean, val full: Boolean)
 
     private fun ask(): Ask {
-        val sure = app != null && !surface.scrolls && !sight.doubts && app != TargetApp.TIKTOK && !onWeb()
+        val sure = app != null && !surface.scrolls && !sight.doubts && !readsSlowly() && !onWeb()
         return Ask(
-            visit, pkg, activity, web = guard.settings.limitWeb, onPage = web != null,
+            visit, pkg, activity, guard.settings, onPage = web != null,
             full = !sure || SystemClock.elapsedRealtime() - lastFull > FULL_GAP_MS,
         )
     }
@@ -229,25 +231,25 @@ class GuardService : AccessibilityService(), VeilActions {
     private fun look(ask: Ask): Seen? {
         val root = visibleRoot(ask) ?: return null
         val name = root.packageName?.toString() ?: return null
-        val target = TargetApp.of(name)
+        val target = ask.settings.watched(name)
         return when {
             target != null -> {
                 val same = name == ask.pkg
                 if (same && !ask.full && !ScreenReader.mayScroll(root, target)) Seen(name)
                 else Seen(name, ScreenReader.read(root, target, ask.activity.takeIf { same }))
             }
-            ask.web && Web.isBrowser(name) -> Seen(name, page = PageRead(ScreenReader.addressBar(root), Rect().also(root::getBoundsInScreen)))
+            ask.settings.limitWeb && Web.isBrowser(name) -> Seen(name, page = PageRead(ScreenReader.addressBar(root), Rect().also(root::getBoundsInScreen)))
             else -> Seen(name)
         }
     }
 
-    /** Une appli surveillée, ou un navigateur ouvert sur un des trois sites. */
+    /** Une appli surveillée, ou un navigateur ouvert sur un des sites. */
     private fun watched(root: AccessibilityNodeInfo, ask: Ask): Boolean {
         val name = root.packageName?.toString()
-        if (TargetApp.of(name) != null) return true
-        if (!ask.web || !Web.isBrowser(name)) return false
+        if (ask.settings.watched(name) != null) return true
+        if (!ask.settings.limitWeb || !Web.isBrowser(name)) return false
         val bar = ScreenReader.addressBar(root) ?: return name == ask.pkg && ask.onPage
-        return bar.text?.let(Web::page) != null
+        return bar.text?.let(Web::page)?.takeIf { it.app in ask.settings.apps } != null
     }
 
     /** @return vrai si une appli surveillée est encore visible à côté : c'est elle qui compte. */
@@ -333,10 +335,13 @@ class GuardService : AccessibilityService(), VeilActions {
         else if (!handler.hasCallbacks(lateRefresh)) handler.postDelayed(lateRefresh, wait)
     }
 
+    /** Pas d'identifiant à demander pour aller vite : il faut relire tout l'écran. */
+    private fun readsSlowly() = app.let { it == TargetApp.TIKTOK || it != null && it.kind != Kind.KNOWN }
+
     /** Lire fait travailler l'appli affichée : souvent quand il peut se passer quelque chose, moins pendant un scroll déjà compté. */
     private fun gap(): Long = when {
         sight.doubts -> 80
-        veil.isVisible || onWeb() || app == TargetApp.TIKTOK || decision == Decision.FriendVideo -> 250
+        veil.isVisible || onWeb() || readsSlowly() || decision == Decision.FriendVideo -> 250
         surface.scrolls -> FULL_GAP_MS
         else -> 120
     }
@@ -408,7 +413,7 @@ class GuardService : AccessibilityService(), VeilActions {
         if (typing) return clear()
         val before = web
         // La barre se cache quand on descend dans la page : on est toujours sur la même.
-        val page = if (bar == null) before else Web.page(bar.text.orEmpty())
+        val page = if (bar == null) before else Web.page(bar.text.orEmpty())?.takeIf { it.app in guard.settings.apps }
         web = page
         if (app != page?.app) {
             app = page?.app
@@ -435,7 +440,7 @@ class GuardService : AccessibilityService(), VeilActions {
         val video = surface == Surface.REELS
         // Dans un navigateur, l'adresse dit quand la vidéo change. Si elle est cachée, c'est la distance.
         if (video && onWeb() && web?.video != null) return
-        if (video && !onWeb() && !ScreenReader.isVideoPager(event, read?.window?.height() ?: return)) return
+        if (video && !onWeb() && !ScreenReader.isVideoPager(event, app, read?.window?.height() ?: return)) return
         val screens = distance(event).toFloat() / (read?.window?.height()?.takeIf { it > 0 } ?: return)
         if (swipes.onScrollEvent(event.eventTime, video, event.fromIndex, event.toIndex, screens)) render(guard.onSwipe(now()))
     }
@@ -473,6 +478,7 @@ class GuardService : AccessibilityService(), VeilActions {
             minutes = (today.quotaMillis / 60_000).toInt(),
             minutesMax = settings.minutesPerDay,
             pausesLeft = guard.pauseOffer(now()).left,
+            inbox = app == TargetApp.INSTAGRAM || app == TargetApp.TIKTOK || app.inbox != null || read?.messages != null,
         )
         val read = read ?: return
         if (decision == Decision.Scrolling && settings.counter) tally.show(info, read.window) else tally.hide()
@@ -480,6 +486,7 @@ class GuardService : AccessibilityService(), VeilActions {
         // Sans barre d'onglets, on couvre jusqu'en bas : une bande libre suffirait pour scroller.
         val place = Rect(read.window)
         read.tabsTop?.let { place.bottom = it }
+        read.topTabsBottom?.let { place.top = it }
         // La recherche et les stories de tes potes restent accessibles.
         if (onWeb()) read.searchBottom?.let { place.top = it }
         else when (surface) {
@@ -514,14 +521,16 @@ class GuardService : AccessibilityService(), VeilActions {
     override fun goToMessages() {
         turnAway()
         if (pkg != INSTAGRAM_LITE && read?.messages?.click() == true) return
-        // Lecteur ouvert en plein écran : pas d'onglet à toucher.
-        val inbox = when (app) {
-            TargetApp.INSTAGRAM -> INSTAGRAM_INBOX
-            TargetApp.TIKTOK -> TIKTOK_INBOX.takeIf { onWeb() }
-            else -> null
-        } ?: return goBack()
-        // Instagram Lite mélange messages et scroll : on passe par l'appli normale, sinon par le site.
-        val targets = if (pkg == INSTAGRAM_LITE) listOf(INSTAGRAM, browser()) else listOf(pkg)
+        // Les messages de Facebook ont leur propre appli.
+        if (app == TargetApp.FACEBOOK && packageManager.getLaunchIntentForPackage(MESSENGER)?.let(::open) == true) return
+        // Lecteur ouvert en plein écran : pas d'onglet à toucher. TikTok n'ouvre pas ses messages par une adresse.
+        val inbox = app?.inbox?.takeIf { app != TargetApp.TIKTOK || onWeb() } ?: return goBack()
+        val targets = when {
+            // Instagram Lite mélange messages et scroll : on passe par l'appli normale, sinon par le site.
+            pkg == INSTAGRAM_LITE -> listOf(INSTAGRAM, browser())
+            app == TargetApp.FACEBOOK && !onWeb() -> listOf(browser())
+            else -> listOf(pkg)
+        }
         if (targets.filterNotNull().none { open(Intent(Intent.ACTION_VIEW, Uri.parse(inbox)).setPackage(it)) }) goBack()
     }
 
@@ -580,8 +589,7 @@ class GuardService : AccessibilityService(), VeilActions {
         private const val SYSTEM_UI = "com.android.systemui"
         private const val INSTAGRAM = "com.instagram.android"
         private const val INSTAGRAM_LITE = "com.instagram.lite"
-        private const val TIKTOK_INBOX = "https://www.tiktok.com/messages"
-        private const val INSTAGRAM_INBOX = "https://www.instagram.com/direct/inbox/"
+        private const val MESSENGER = "com.facebook.orca"
         private const val PAGES_TIMEOUT_MS = 100L
         private const val QUIET = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or AccessibilityEvent.TYPE_WINDOWS_CHANGED
         private const val DETAILED = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or

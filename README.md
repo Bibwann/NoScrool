@@ -4,9 +4,9 @@ Libre, gratuit, sans pub. S'appelait NoScrool jusqu'à la version 1.14.
 
 ![Scrouleau](fastlane/metadata/android/fr-FR/images/featureGraphic.png)
 
-Appli Android qui limite le scroll dans Instagram, TikTok et YouTube, dans les applis comme dans le navigateur, sans bloquer les messages.
+Appli Android qui limite le scroll dans Instagram, TikTok, YouTube, Snapchat, Facebook, X et une vingtaine d'autres, dans les applis comme dans le navigateur, sans bloquer les messages.
 
-- **Quota par jour** : 60 scrolls et 30 min par défaut, communs aux trois applis. Le premier atteint bloque. La journée change à 4 h.
+- **Quota par jour** : 60 scrolls et 30 min par défaut, communs à toutes les applis. Le premier atteint bloque. La journée change à 4 h.
 - **Vidéos des potes** : une vidéo ouverte depuis une conversation (Instagram, TikTok) ou un lien reçu sur WhatsApp, Messenger, Discord, Telegram, Signal, Snapchat ou SMS passe toujours, même quota épuisé et même la nuit, pendant 10 min au plus. Au premier swipe vers la suivante, c'est du scroll.
 - **Compteur** : un petit rouleau au bord de l'écran montre ce qu'il te reste pendant que tu scrolles.
 - **Attente** de 8 s avant de commencer à scroller, avec « Non merci » en premier.
@@ -19,6 +19,18 @@ Appli Android qui limite le scroll dans Instagram, TikTok et YouTube, dans les a
 - **Bilan santé** : analyse de tes 7 derniers jours et résumé des études, voir [docs/sante.md](docs/sante.md).
 
 Dans YouTube, seuls les Shorts sont limités. Instagram Lite est limité en entier : ses écrans ne se distinguent pas, donc « Aller à mes messages » ouvre l'appli normale ou le site. Dans Instagram, les Reels, le fil d'accueil et Explorer (ces deux derniers se décochent). Les stories ne sont pas comptées, et leur rangée reste accessible quand le fil est bloqué.
+
+Les autres sont reconnues à leurs onglets et à la forme de leurs écrans :
+
+| Applis | Ce qui est limité |
+| --- | --- |
+| Snapchat | Spotlight. Les chats, la caméra, les stories et la carte sont libres |
+| Facebook, X, Threads, LinkedIn, Bluesky, Mastodon, Quora, VK, Weibo | le fil et les vidéos plein écran. Un post ouvert, un profil, les notifications et les messages sont libres |
+| Reddit, Pinterest, Tumblr, 9GAG, Lemon8, RedNote, Imgur | pareil, et aussi les pages ouvertes depuis le fil, car elles en proposent d'autres sans fin |
+| Kwai, Likee, Triller, Douyin | le fil de vidéos |
+| Twitch, Bilibili, Dailymotion | seulement leur fil de vidéos verticales. Les directs et les vidéos longues sont libres |
+
+Pour en ajouter une : une ligne dans [`TargetApp.kt`](core/src/main/kotlin/app/noscrool/core/TargetApp.kt), son paquet dans le manifeste, et son site dans [`Web.kt`](core/src/main/kotlin/app/noscrool/core/Web.kt).
 
 Un scroll, c'est passer à la vidéo suivante, ou un coup de pouce dans un fil.
 
@@ -58,26 +70,26 @@ Garde une copie de la clé et ne la mets jamais dans le dépôt, qui est public.
 
 ## Si la détection se trompe
 
-Instagram, TikTok et YouTube changent leurs écrans sans prévenir. Dans Réglages, lance le diagnostic, passe par les écrans qui posent problème, puis copie le résultat. Il contient des identifiants techniques et le nom des onglets, pas les messages. Les règles à corriger sont dans [`Screen.kt`](core/src/main/kotlin/app/noscrool/core/Screen.kt).
+Ces applis changent leurs écrans sans prévenir. Dans Réglages, lance le diagnostic, passe par les écrans qui posent problème, puis copie le résultat. Il contient des identifiants techniques et le nom des onglets, pas les messages. Les règles à corriger sont dans [`Screen.kt`](core/src/main/kotlin/app/noscrool/core/Screen.kt).
 
 Dans la version directe, sept touches sur le numéro de version ouvrent pour une heure un mode admin : il affiche l'écran reconnu et remet les compteurs à zéro. Il est provisoire et sera retiré.
 
 ## Ce qui n'est pas couvert
 
-- Les essais avant chaque version se font sur de fausses applis qui imitent les vraies. Instagram, TikTok et YouTube peuvent se comporter un peu autrement.
+- Les essais avant chaque version se font sur de fausses applis qui imitent les vraies. Les vraies peuvent se comporter un peu autrement.
 - Un navigateur absent de la [liste](core/src/main/kotlin/app/noscrool/core/Web.kt), ou un site épinglé à l'écran d'accueil, qui n'a pas de barre d'adresse.
 - Dans un navigateur, les minutes sont comptées, les scrolls seulement si le site le laisse voir. La vidéo d'un pote y passe 3 min au maximum.
 - Sur Android 12 et moins, ou sans connexion, avancer l'heure à la main puis redémarrer le téléphone donne le quota du lendemain. Sans redémarrer, ou en changeant de fuseau horaire, non.
 
 ## Vie privée
 
-Aucune donnée ne quitte le téléphone : pas de compte, pas de serveur, pas de pub. Le service d'accessibilité ne lit en détail que les trois applis surveillées, la barre d'adresse des navigateurs et, si l'arrêt pénible est activé, les pages des réglages d'Android qui éteignent ou désinstallent Scrouleau. Pour les autres applis, il reçoit seulement leur nom et la place de leur fenêtre. La seule connexion va vers GitHub, pour les mises à jour.
+Aucune donnée ne quitte le téléphone : pas de compte, pas de serveur, pas de pub. Le service d'accessibilité ne lit en détail que les applis que tu as choisi de limiter, la barre d'adresse des navigateurs et, si l'arrêt pénible est activé, les pages des réglages d'Android qui éteignent ou désinstallent Scrouleau. Pour les autres applis, il reçoit seulement leur nom et la place de leur fenêtre. La seule connexion va vers GitHub, pour les mises à jour.
 
 - [Confidentialité](docs/legal/confidentialite.md)
 - [Mentions légales](docs/legal/mentions.md)
 - [Licences des éléments utilisés](docs/legal/licences.md)
 
-Scrouleau n'est pas un dispositif médical, et n'est lié ni à Instagram, ni à TikTok, ni à YouTube.
+Scrouleau n'est pas un dispositif médical, et n'est lié à aucune des applis citées.
 
 ## Mettre en production
 

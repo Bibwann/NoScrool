@@ -18,6 +18,7 @@ import app.noscrool.core.Settings
 import app.noscrool.core.TargetApp
 import app.noscrool.guard.Diagnostic
 import app.noscrool.guard.GuardService
+import app.noscrool.installedApps
 
 fun MainActivity.settingsPage(engine: Engine): Sheet = Sheet(this).apply {
     val s = engine.draft ?: engine.wanted
@@ -91,14 +92,26 @@ fun MainActivity.settingsPage(engine: Engine): Sheet = Sheet(this).apply {
     }
 
     add(heading("Applis", R.drawable.st_telephone), top = 22)
-    TargetApp.entries.forEach { app ->
+    val here = installedApps()
+    // Les absentes comptent quand même : leur site s'ouvre dans le navigateur.
+    val (shown, others) = TargetApp.entries.partition { allApps || it in here || it.ordinal < TargetApp.FIRST }
+    shown.forEach { app ->
         add(toggle(app.label, app in s.apps) { change(s.copy(apps = if (it) s.apps + app else s.apps - app)) }, top = 2)
+        if (app == TargetApp.INSTAGRAM && app in s.apps) {
+            add(toggle("Fil d'accueil Instagram", s.limitFeed) { change(s.copy(limitFeed = it)) })
+            add(toggle("Explorer Instagram", s.limitExplore) { change(s.copy(limitExplore = it)) })
+        }
     }
-    if (TargetApp.INSTAGRAM in s.apps) {
-        add(toggle("Fil d'accueil Instagram", s.limitFeed) { change(s.copy(limitFeed = it)) })
-        add(toggle("Explorer Instagram", s.limitExplore) { change(s.copy(limitExplore = it)) })
+    if (others.isNotEmpty()) {
+        add(
+            link("Voir les ${others.size} autres") {
+                allApps = true
+                render()
+            },
+            width = LinearLayout.LayoutParams.WRAP_CONTENT,
+        )
     }
-    add(toggle("Les mêmes sites dans le navigateur", s.limitWeb) { change(s.copy(limitWeb = it)) })
+    add(toggle("Leurs sites dans le navigateur", s.limitWeb) { change(s.copy(limitWeb = it)) })
     add(toggle("Afficher ce qu'il reste pendant le scroll", s.counter) { change(s.copy(counter = it)) })
 
     Edition.updates(this@settingsPage)?.let {
@@ -143,7 +156,7 @@ fun MainActivity.settingsPage(engine: Engine): Sheet = Sheet(this).apply {
     add(heading("À propos", R.drawable.st_patte), top = 22)
     val about = add(
         text(
-            "Version ${BuildConfig.VERSION_NAME}. Scrouleau est un logiciel libre, gratuit et sans pub. Il n'est lié ni à Instagram, ni à TikTok, ni à YouTube. Ce n'est pas un dispositif médical.",
+            "Version ${BuildConfig.VERSION_NAME}. Scrouleau est un logiciel libre, gratuit et sans pub. Il n'est lié à aucune des applis qu'il limite. Ce n'est pas un dispositif médical.",
             17f,
         ),
         top = 6,

@@ -2,7 +2,7 @@
 
 ## Éditeur
 
-Scrouleau est une application gratuite, éditée à titre non professionnel par bibwann. Contact : [page du projet](https://github.com/bibwann/NoScrool/issues).
+Scrouleau est une application gratuite, éditée à titre non professionnel par bibwann. Contact : [page du projet](https://github.com/Bibwann/Scrouleau/issues).
 
 ## Hébergeur
 
@@ -14,11 +14,11 @@ Scrouleau n'est pas un dispositif médical. L'appli ne diagnostique, ne traite, 
 
 ## Marques
 
-Instagram, TikTok et YouTube sont des marques de leurs propriétaires. Scrouleau les cite seulement pour dire avec quelles applis il fonctionne. Il n'est ni affilié à ces entreprises, ni approuvé par elles, et ne modifie pas leurs applis.
+Instagram, TikTok, YouTube et les autres applis citées sont des marques de leurs propriétaires. Scrouleau les cite seulement pour dire avec quelles applis il fonctionne. Il n'est ni affilié à ces entreprises, ni approuvé par elles, et ne modifie pas leurs applis.
 
 ## Fonctionnement
 
-L'appli est fournie telle quelle. Instagram, TikTok et YouTube changent leurs écrans sans prévenir : le blocage peut rater, ou se tromper d'écran. Rien ici ne limite les droits que la loi te donne.
+L'appli est fournie telle quelle. Ces applis changent leurs écrans sans prévenir : le blocage peut rater, ou se tromper d'écran. Rien ici ne limite les droits que la loi te donne.
 
 ## Droit d'auteur
 

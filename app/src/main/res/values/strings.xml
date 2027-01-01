@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Scrouleau</string>
-    <string name="service_description">Reconnaît l\'écran affiché dans Instagram, TikTok et YouTube, et l\'adresse de ces sites dans le navigateur, pour compter et bloquer le scroll. N\'enregistre que des compteurs, jamais le contenu de tes messages, et rien ne quitte ton téléphone.</string>
+    <string name="service_description">Reconnaît l\'écran affiché dans les applis à scroll que tu limites (Instagram, TikTok, YouTube, Snapchat, Facebook, X et d\'autres), et l\'adresse de leurs sites dans le navigateur, pour compter et bloquer le scroll. N\'enregistre que des compteurs, jamais le contenu de tes messages, et rien ne quitte ton téléphone.</string>
 </resources>

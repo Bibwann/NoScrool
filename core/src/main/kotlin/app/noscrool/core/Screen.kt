@@ -1,21 +1,10 @@
 package app.noscrool.core
 
-/** @param opensOn ce que l'appli montre en s'ouvrant, si ça se scrolle */
-enum class TargetApp(val label: String, val packages: Set<String>, val opensOn: Surface?) {
-    INSTAGRAM("Instagram", setOf("com.instagram.android", "com.instagram.lite"), Surface.FEED),
-    TIKTOK("TikTok", setOf("com.zhiliaoapp.musically", "com.ss.android.ugc.trill", "com.zhiliaoapp.musically.go"), Surface.REELS),
-    YOUTUBE("YouTube", setOf("com.google.android.youtube"), null);
-
-    companion object {
-        fun of(pkg: String?): TargetApp? = entries.firstOrNull { pkg in it.packages }
-    }
-}
-
 enum class Surface(val scrolls: Boolean) {
-    /** Vidéos plein écran : Reels, Shorts, TikTok. */
+    /** Vidéos plein écran : Reels, Shorts, TikTok, Spotlight. */
     REELS(true),
 
-    /** Fil d'accueil Instagram. */
+    /** Fil d'accueil : Instagram, X, Reddit... */
     FEED(true),
 
     /** Grille Explorer d'Instagram et les posts ouverts depuis cette grille. */
@@ -45,10 +34,32 @@ data class ScreenSnapshot(
     val selectedIds: Set<String> = emptySet(),
     /** Libellés des vues sélectionnées, en minuscules. */
     val selectedLabels: Set<String> = emptySet(),
-    /** Une liste à défilement vertical occupe presque tout l'écran. */
+    /** Des vidéos plein écran qui s'enchaînent. */
     val fullScreenPager: Boolean = false,
-    /** Instagram Lite, dont les écrans ne portent pas ces identifiants. */
+    /** Instagram Lite et Facebook Lite, dont les écrans ne disent rien d'eux. */
     val lite: Boolean = false,
+    /** Ce qui suit ne sert qu'aux applis lues à leur forme. */
+    val shape: Shape = Shape(),
+    /** Un champ où écrire, en bas de l'écran. */
+    val field: Field? = null,
+)
+
+/** À quoi sert le champ du bas : sans ça, une conversation et un post se ressemblent. */
+enum class Field { MESSAGE, COMMENT }
+
+data class Shape(
+    /** Une liste qui défile de haut en bas occupe le gros de l'écran. */
+    val list: Boolean = false,
+    /** Un élément de cette liste remplit l'écran à lui seul : c'est une vidéo, pas un fil. */
+    val fullPage: Boolean = false,
+    /** Un bouton retour : on a ouvert quelque chose de précis. */
+    val back: Boolean = false,
+    /** Ce bouton est posé sur la liste, comme sur une vidéo, et pas dans une barre au-dessus. */
+    val backOver: Boolean = false,
+    /** Tu es en train d'écrire. */
+    val typing: Boolean = false,
+    /** Titre de l'écran, s'il fait partie de ceux qu'on connaît. Les autres ne sont pas gardés. */
+    val title: String? = null,
 )
 
 /**
@@ -61,6 +72,8 @@ object ScreenClassifier {
         TargetApp.INSTAGRAM -> instagram(s)
         TargetApp.YOUTUBE -> youtube(s)
         TargetApp.TIKTOK -> tiktok(s)
+        TargetApp.SNAPCHAT -> snapchat(s)
+        else -> shaped(s)
     }
 
     private val IG_REELS = setOf(
@@ -118,8 +131,11 @@ object ScreenClassifier {
 
     // TikTok brouille ses identifiants à chaque version : on se fie aux noms d'activités
     // et aux libellés d'onglets (français et anglais).
-    private val TT_MESSAGES = setOf("inbox", "messages", "message", "boîte de réception", "activité")
-    private val TT_PROFILE = setOf("profile", "profil")
+    private val MESSAGES = setOf(
+        "inbox", "messages", "message", "messaging", "messagerie", "boîte de réception", "chat", "chats", "discussions", "conversations",
+    )
+    private val TT_INBOX = MESSAGES + "activité"
+    private val PROFILE = setOf("profile", "profil")
 
     private fun tiktok(s: ScreenSnapshot): Screen? {
         val activity = s.activity.orEmpty().lowercase()
@@ -127,16 +143,79 @@ object ScreenClassifier {
         if ("detail" in activity) {
             return if (s.fullScreenPager) Screen(Surface.REELS) else null
         }
-        if (s.hasLabel(TT_MESSAGES)) return Screen(Surface.MESSAGES)
-        if (s.hasLabel(TT_PROFILE)) return Screen(Surface.OTHER)
+        if (s.hasLabel(TT_INBOX)) return Screen(Surface.MESSAGES)
+        if (s.hasLabel(PROFILE)) return Screen(Surface.OTHER)
         return if (s.fullScreenPager) Screen(Surface.REELS, viaTab = true) else null
     }
 
-    /** Vrai si le libellé d'un onglet TikTok est celui de la messagerie ("Inbox, 3 new"...). */
-    fun isMessagesLabel(label: String): Boolean = matches(label.trim().lowercase(), TT_MESSAGES)
+    /** Snapchat garde sa barre d'onglets sous Spotlight, sauf quand la vidéo vient d'une conversation. */
+    private fun snapchat(s: ScreenSnapshot): Screen? = when {
+        SPOTLIGHT in s.ids -> Screen(Surface.REELS, viaTab = s.hasPrefix(SC_TABS))
+        s.field == Field.MESSAGE || s.hasPrefix(SC_CHAT) -> Screen(Surface.MESSAGES)
+        SC_INBOX in s.selectedIds || s.hasLabel(MESSAGES) -> Screen(Surface.MESSAGES, viaTab = true)
+        s.ids.isEmpty() -> null
+        else -> Screen(Surface.OTHER)
+    }
+
+    const val SPOTLIGHT = "spotlight_container"
+    const val SC_INBOX = "ngs_chat_icon_container"
+    private val SC_TABS = listOf("ngs_")
+    private val SC_CHAT = listOf("chat_input", "chat_message")
+
+    /** Là où l'on gère ses affaires au lieu de scroller. */
+    private val OWN_PLACES = PROFILE + setOf(
+        "notifications", "account", "compte", "you", "vous", "menu", "settings", "paramètres", "marketplace",
+        "activity", "activité", "jobs", "emplois", "offres d'emploi", "my network", "réseau", "library", "bibliothèque",
+        "saved", "enregistrements", "friends", "ami(e)s", "amis",
+    )
+    private val CLIPS_TAB = setOf("reels", "video", "vidéo", "videos", "vidéos", "watch", "shorts", "clips")
+    private val CHAT_ACTIVITY = listOf("messag", "chat", "inbox", "conversation")
+    private val COMMENT = listOf("comment", "join the conversation", "la conversation", "reply", "répon")
+    private val BACK = setOf("back", "go back", "navigate up", "retour", "revenir", "close", "fermer")
+
+    /**
+     * Les autres applis cachent leurs identifiants ou les changent : on se fie aux onglets, au titre et à la forme
+     * de l'écran. Dans le doute, une longue liste est un fil, et une conversation reste une conversation.
+     */
+    private fun shaped(s: ScreenSnapshot): Screen? {
+        if (s.lite) return Screen(Surface.FEED, viaTab = true)
+        val kind = s.app.kind
+        val shape = s.shape
+        val places = listOfNotNull(shape.title) + s.selectedLabels
+        val clips = Screen(Surface.REELS, viaTab = !shape.back)
+        // Avant les messages : une vidéo ouverte depuis une conversation garde une barre de réponse.
+        if (s.fullScreenPager) return clips
+
+        val activity = s.activity.orEmpty().substringAfterLast('.').lowercase()
+        if (s.field == Field.MESSAGE || CHAT_ACTIVITY.any { it in activity }) return Screen(Surface.MESSAGES)
+        if (places.any { matches(it, MESSAGES) }) return Screen(Surface.MESSAGES, viaTab = true)
+        // Après les messages : une grande photo dans une conversation remplit aussi l'écran.
+        val commented = s.field == Field.COMMENT && s.app != TargetApp.FACEBOOK
+        val isVideo = kind == Kind.CLIPS || kind == Kind.WATCH || places.any { matches(it, CLIPS_TAB) } || shape.backOver && !commented
+        if (shape.fullPage && isVideo) return clips
+        if (!shape.list) return null
+        return when {
+            kind == Kind.WATCH || shape.typing || s.field == Field.COMMENT -> Screen(Surface.OTHER)
+            places.any { matches(it, OWN_PLACES) } -> Screen(Surface.OTHER)
+            shape.back && kind != Kind.DEEP -> Screen(Surface.OTHER)
+            else -> Screen(Surface.FEED, viaTab = !shape.back)
+        }
+    }
+
+    /** Vrai si le libellé d'un onglet est celui de la messagerie ("Inbox, 3 new"...). */
+    fun isMessagesLabel(label: String): Boolean = matches(label.trim().lowercase(), MESSAGES)
+
+    fun isTikTokInbox(label: String): Boolean = matches(label.trim().lowercase(), TT_INBOX)
+
+    /** Le titre d'un écran connu, ou null : le nom de la personne à qui tu parles ne sort jamais d'ici. */
+    fun title(label: String): String? = label.trim().lowercase().let { l -> (MESSAGES + OWN_PLACES).firstOrNull { it == l } }
+
+    fun isBack(label: String): Boolean = matches(label.trim().lowercase(), BACK)
+
+    fun isCommentBar(label: String): Boolean = label.lowercase().let { l -> COMMENT.any { it in l } }
 
     private fun matches(label: String, names: Set<String>) =
-        names.any { label == it || label.startsWith("$it,") || label.startsWith("$it ") }
+        names.any { label.startsWith(it) && label.getOrNull(it.length)?.isLetterOrDigit() != true }
 
     private fun ScreenSnapshot.hasLabel(names: Set<String>) = selectedLabels.any { matches(it, names) }
 

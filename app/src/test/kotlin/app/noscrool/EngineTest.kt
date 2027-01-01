@@ -15,6 +15,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import java.io.File
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -122,5 +123,50 @@ class EngineTest {
         listOf(200L, 90L, 89L, 1L).forEach { store.save(DayStats(today.minusDays(it))) }
         store.forgetOld(today)
         assertEquals(listOf(null, null, 89L, 1L), listOf(200L, 90L, 89L, 1L).map { back -> store.day(today.minusDays(back))?.let { back } })
+    }
+
+    @Test
+    fun `apres une mise a jour, les nouvelles applis attendent un oui`() {
+        store.agreedAt = System.currentTimeMillis() - dayMs
+        val first = TargetApp.entries.take(TargetApp.FIRST).toSet()
+        val engine = Engine(store) { zone }
+        assertEquals("jamais réglé, donc tout serait compris", first, engine.guard.settings.apps)
+        assertEquals(TargetApp.entries.size - TargetApp.FIRST, engine.newApps().size)
+
+        engine.answerNewApps(yes = false)
+        assertEquals(first, Engine(store).guard.settings.apps)
+        assertTrue(engine.newApps().isEmpty())
+    }
+
+    @Test
+    fun `dire oui ajoute tout de suite les nouvelles applis, sans toucher aux anciens choix`() {
+        store.agreedAt = System.currentTimeMillis() - dayMs
+        store.settings = Settings(apps = setOf(TargetApp.TIKTOK), scrollsPerDay = 10)
+        val engine = Engine(store) { zone }
+        engine.answerNewApps(yes = true)
+        val s = Engine(store).guard.settings
+        assertEquals(10, s.scrollsPerDay)
+        assertFalse(TargetApp.INSTAGRAM in s.apps)
+        assertTrue(TargetApp.SNAPCHAT in s.apps && TargetApp.REDDIT in s.apps)
+        assertNull("rien à attendre", store.pending)
+    }
+
+    @Test
+    fun `avant l'accord, toutes les applis sont comprises dedans`() {
+        store.settings = Settings(apps = setOf(TargetApp.TIKTOK))
+        val engine = Engine(store)
+        assertTrue(TargetApp.X in engine.guard.settings.apps)
+        assertFalse(TargetApp.INSTAGRAM in engine.guard.settings.apps)
+        assertTrue(engine.newApps().isEmpty())
+    }
+
+    @Test
+    fun `chaque appli est dans le manifeste et dans la page Confidentialite`() {
+        val manifest = File("src/main/AndroidManifest.xml").readText()
+        val privacy = File("../docs/legal/confidentialite.md").readText()
+        TargetApp.entries.forEach { app ->
+            app.packages.forEach { assertTrue(it, "<package android:name=\"$it\" />" in manifest) }
+            assertTrue(app.label, app.label in privacy)
+        }
     }
 }
