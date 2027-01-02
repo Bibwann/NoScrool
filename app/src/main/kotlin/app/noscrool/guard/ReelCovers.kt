@@ -10,11 +10,16 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.SystemClock
 import android.util.Log
+import android.view.Choreographer
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityNodeInfo
 import app.noscrool.BuildConfig
+import app.noscrool.core.Motion
 import app.noscrool.ui.HiddenReel
+import app.noscrool.ui.dp
+import app.noscrool.ui.leaveOut
 
 /**
  * Les vidéos glissées dans le fil, cachées une par une. Le cache laisse passer le doigt : tu scrolles comme
@@ -27,40 +32,54 @@ class ReelCovers(private val service: AccessibilityService) {
     private val windows = service.getSystemService(WindowManager::class.java)
 
     /**
-     * Deux fils, qui n'attendent jamais le blocage. L'un redemande à chaque image où en sont les vidéos connues
-     * et les dessine. L'autre en cherche de nouvelles, ce qui est bien plus long et ne doit pas arrêter le premier.
+     * Trois fils, qui n'attendent jamais le blocage. L'un redemande sans arrêt où en sont les vidéos connues,
+     * et attend l'appli à chaque fois. Un autre en cherche de nouvelles, ce qui est bien plus long. Le dernier
+     * dessine à chaque image de l'écran, en devinant où elles sont entre deux réponses.
      */
     private val drawing = HandlerThread("reels").apply { start() }
+    private val measuring = HandlerThread("mesure").apply { start() }
     private val searching = HandlerThread("cherche").apply { start() }
     private val painter = Handler(drawing.looper)
+    private val meter = Handler(measuring.looper)
     private val seeker = Handler(searching.looper)
 
     @Volatile private var active = false
     @Volatile private var movedAt = 0L
     @Volatile private var bottom = Int.MAX_VALUE
 
-    // Tout ce qui suit n'est touché que par le fil qui dessine.
-    private var layer: Layer? = null
+    /** Le menu flottant, à ne pas recouvrir. */
+    @Volatile private var bar: Rect? = null
+
+    // Touché seulement par le fil qui mesure.
     private var tracked = emptyList<Track>()
-    /** Le bas de l'en-tête du fil, relu à chaque recherche : il ne vaut pas une question par image. */
-    private var under: Int? = null
     private var turn = 0
 
-    /** Une vidéo suivie, et où elle était à l'image d'avant : de quoi deviner où elle va. */
-    private class Track(val node: AccessibilityNodeInfo) {
-        var last: Rect? = null
-        var at = 0L
+    // Tout ce qui suit n'est touché que par le fil qui dessine.
+    private var layer: Layer? = null
+    private val moving = LinkedHashMap<Track, Cover>()
 
+    /** Le bas de l'en-tête du fil, relu à chaque recherche : il ne vaut pas une question par image. */
+    private var under: Int? = null
+    private var awaitsFrame = false
+
+    private class Track(val node: AccessibilityNodeInfo) {
         /** Pas encore regardée, ou à l'écran au dernier regard. */
         var seen = true
     }
 
-    private val follow = object : Runnable {
+    private class Cover(var left: Int, var right: Int, val top: Motion, val bottom: Motion)
+
+    private val measure = object : Runnable {
         override fun run() {
             if (!active) return
-            runCatching { place(places(SystemClock.elapsedRealtime())) }
-            painter.postDelayed(this, if (isFollowing) FRAME_MS else IDLE_MS)
+            runCatching { look() }
+            meter.postDelayed(this, if (isFollowing) MEASURE_MS else IDLE_MS)
         }
+    }
+
+    private val frame = Choreographer.FrameCallback {
+        awaitsFrame = false
+        if (active) draw()
     }
 
     private val search = object : Runnable {
@@ -68,18 +87,24 @@ class ReelCovers(private val service: AccessibilityService) {
             if (!active) return
             // L'appli occupée ne répond pas toujours : on garde alors ce qu'on suivait.
             runCatching { service.rootInActiveWindow?.let(ScreenReader::feedReels) }.getOrNull()?.let { found ->
-                painter.post { keep(found) }
+                val header = found.header?.takeIf { it.isVisibleToUser }?.let { Rect().also(it::getBoundsInScreen).bottom }
+                painter.post { under = header }
+                meter.post { keep(found.reels) }
             }
             seeker.postDelayed(this, if (isFollowing) SEARCH_MS else SEARCH_IDLE_MS)
         }
     }
 
-    /** @param limit le haut de la barre d'onglets, qui reste libre */
-    fun start(limit: Int) {
+    /**
+     * @param limit le haut de la barre d'onglets, qui reste libre, ou le bas de l'écran si elle flotte
+     * @param floating le menu flottant, autour duquel on couvre
+     */
+    fun start(limit: Int, floating: Rect? = null) {
         bottom = limit
+        bar = floating
         if (active) return
         active = true
-        painter.post(follow)
+        meter.post(measure)
         seeker.post(search)
     }
 
@@ -91,8 +116,8 @@ class ReelCovers(private val service: AccessibilityService) {
         if (!active) return
         val resting = !isFollowing
         movedAt = SystemClock.elapsedRealtime()
-        painter.removeCallbacks(follow)
-        painter.post(follow)
+        meter.removeCallbacks(measure)
+        meter.post(measure)
         if (resting) {
             seeker.removeCallbacks(search)
             seeker.post(search)
@@ -102,12 +127,13 @@ class ReelCovers(private val service: AccessibilityService) {
     fun stop() {
         if (!active) return
         active = false
-        painter.removeCallbacks(follow)
+        meter.removeCallbacks(measure)
         seeker.removeCallbacks(search)
+        meter.post { if (!active) tracked = emptyList() }
         painter.post {
             // Rallumé entre-temps : le calque reste.
             if (active) return@post
-            tracked = emptyList()
+            moving.clear()
             under = null
             remove()
         }
@@ -116,53 +142,76 @@ class ReelCovers(private val service: AccessibilityService) {
     fun destroy() {
         stop()
         // Ce qui est déjà demandé, dont le retrait du calque, passe avant l'arrêt.
-        drawing.quitSafely()
+        measuring.quitSafely()
         searching.quitSafely()
+        drawing.quitSafely()
     }
 
-    private fun keep(found: ScreenReader.FeedReels) {
+    private fun keep(reels: List<AccessibilityNodeInfo>) {
         if (!active) return
-        under = found.header?.takeIf { it.isVisibleToUser }?.let { Rect().also(it::getBoundsInScreen).bottom }
         val old = tracked.associateBy { it.node }
-        tracked = found.reels.map { old[it] ?: Track(it) }
-        painter.removeCallbacks(follow)
-        painter.post(follow)
+        tracked = reels.map { old[it] ?: Track(it) }
+        meter.removeCallbacks(measure)
+        meter.post(measure)
     }
 
-    private fun places(now: Long): List<Rect> {
-        val screen = service.resources.displayMetrics
+    private fun look() {
         // Chaque question prend du temps à une appli qui défile : on suit les vidéos à l'écran, et une seule des
         // autres à chaque fois, à tour de rôle, pour la voir arriver.
         val hidden = tracked.filterNot { it.seen }
         val next = if (hidden.isEmpty()) null else hidden[turn++ % hidden.size]
-        return tracked.mapNotNull { track ->
+        val known = tracked
+        val seen = known.mapNotNull { track ->
             if (!track.seen && track !== next) return@mapNotNull null
             val box = Rect()
+            val asked = SystemClock.uptimeMillis()
             track.seen = track.node.refresh() && track.node.isVisibleToUser
             if (track.seen) track.node.getBoundsInScreen(box)
-            if (box.width() < screen.widthPixels * 6 / 10 || box.height() <= 0) {
-                track.last = null
-                return@mapNotNull null
-            }
-            val place = Rect(box)
-            track.last?.let { old ->
-                if (old != box) {
-                    // Même sans évènement de l'appli, ce qui bouge est suivi image par image.
-                    movedAt = now
-                    // Le temps d'être dessiné, la vidéo a encore avancé : on couvre aussi là où elle arrive.
-                    val ahead = LEAD_MS.toFloat() / (now - track.at).coerceAtLeast(FRAME_MS)
-                    val most = screen.heightPixels / 8
-                    val top = box.top + ((box.top - old.top) * ahead).toInt().coerceIn(-most, most)
-                    val bottom = box.bottom + ((box.bottom - old.bottom) * ahead).toInt().coerceIn(-most, most)
-                    place.union(box.left, top, box.right, bottom)
-                }
-            }
-            track.last = box
-            track.at = now
-            // Sous l'en-tête du fil, la vidéo ne se voit pas : le cache ne passe pas par-dessus.
-            under?.let { place.top = maxOf(place.top, it) }
-            place
+            // La réponse date du milieu de l'attente, à peu près.
+            Triple(track, box, (asked + SystemClock.uptimeMillis()) / 2)
         }
+        painter.post { take(known, seen) }
+    }
+
+    private fun take(known: List<Track>, seen: List<Triple<Track, Rect, Long>>) {
+        if (!active) return
+        val screen = service.resources.displayMetrics
+        moving.keys.retainAll(known.toHashSet())
+        for ((track, box, at) in seen) {
+            if (box.width() < screen.widthPixels * 6 / 10 || box.height() <= 0) {
+                moving.remove(track)
+                continue
+            }
+            val cover = moving[track]
+            if (cover == null) {
+                val most = screen.heightPixels / 8
+                moving[track] = Cover(box.left, box.right, Motion(box.top, at, most), Motion(box.bottom, at, most))
+                continue
+            }
+            cover.left = box.left
+            cover.right = box.right
+            cover.top.seen(box.top, at)
+            cover.bottom.seen(box.bottom, at)
+        }
+        draw()
+    }
+
+    /** Tant que quelque chose bouge, le calque est redessiné à chaque image de l'écran. */
+    private fun draw() {
+        val now = SystemClock.uptimeMillis()
+        // Le temps d'être affiché, la vidéo a encore avancé : on couvre de là où elle est à là où elle arrive.
+        val then = now + LEAD_MS
+        place(moving.values.map { cover ->
+            val top = minOf(cover.top.at(now), cover.top.at(then))
+            // Sous l'en-tête du fil, la vidéo ne se voit pas : le cache ne passe pas par-dessus.
+            Rect(cover.left, under?.let { maxOf(top, it) } ?: top, cover.right, maxOf(cover.bottom.at(now), cover.bottom.at(then)))
+        })
+        if (moving.values.none { it.top.isMoving(now) || it.bottom.isMoving(now) }) return
+        // Même sans évènement de l'appli, ce qui bouge est suivi de près.
+        movedAt = SystemClock.elapsedRealtime()
+        if (awaitsFrame) return
+        awaitsFrame = true
+        Choreographer.getInstance().postFrameCallback(frame)
     }
 
     /** Toujours depuis le fil qui dessine : celui qui a ajouté la fenêtre est le seul à pouvoir la toucher. */
@@ -172,6 +221,7 @@ class ReelCovers(private val service: AccessibilityService) {
         if (layer.places == shown) return
         if (BuildConfig.DEBUG) Log.i("SCR", "cache ${shown.map { "${it.top}-${it.bottom}" }}")
         layer.places = shown
+        layer.bar = bar
         layer.invalidate()
     }
 
@@ -189,6 +239,11 @@ class ReelCovers(private val service: AccessibilityService) {
     val hidden: List<Rect> get() = layer?.places.orEmpty()
 
     private fun add(): Layer = Layer(service).also {
+        // Le doigt qui se pose réveille le suivi, sans attendre que l'appli dise qu'elle défile.
+        it.setOnTouchListener { _, event ->
+            if (event.actionMasked == MotionEvent.ACTION_OUTSIDE) onScroll()
+            false
+        }
         windows.addView(it, params())
         layer = it
     }
@@ -200,16 +255,20 @@ class ReelCovers(private val service: AccessibilityService) {
 
     private class Layer(context: Context) : View(context) {
         var places: List<Rect> = emptyList()
+        var bar: Rect? = null
         private val cover = HiddenReel(context)
         private val origin = IntArray(2)
 
         override fun onDraw(canvas: Canvas) {
             // La fenêtre ne commence pas toujours tout en haut de l'écran.
             getLocationOnScreen(origin)
+            canvas.save()
+            bar?.let { canvas.leaveOut(Rect(it).apply { offset(-origin[0], -origin[1]) }, context.dp(2)) }
             for (place in places) {
                 cover.setBounds(place.left - origin[0], place.top - origin[1], place.right - origin[0], place.bottom - origin[1])
                 cover.draw(canvas)
             }
+            canvas.restore()
         }
     }
 
@@ -219,6 +278,7 @@ class ReelCovers(private val service: AccessibilityService) {
         WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
             WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+            WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
             WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
             WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
@@ -230,13 +290,13 @@ class ReelCovers(private val service: AccessibilityService) {
     }
 
     private companion object {
-        const val FRAME_MS = 12L
-        const val IDLE_MS = 60L
+        const val MEASURE_MS = 6L
+        const val IDLE_MS = 32L
         const val SEARCH_MS = 90L
         const val SEARCH_IDLE_MS = 300L
         const val MOVING_MS = 900L
 
         /** Ce qui sépare à peu près la mesure de l'image à l'écran. */
-        const val LEAD_MS = 48L
+        const val LEAD_MS = 40L
     }
 }

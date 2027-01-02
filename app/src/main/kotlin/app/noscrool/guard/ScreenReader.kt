@@ -15,6 +15,7 @@ import app.noscrool.core.Web
 
 /**
  * @param window place de l'appli à l'écran : une moitié seulement en écran partagé
+ * @param bar le menu du bas quand il flotte par-dessus le contenu : on couvre alors tout autour
  * @param tabsTop haut de la barre d'onglets, pour la laisser accessible sous l'écran de blocage
  * @param searchBottom bas de la barre de recherche ou d'adresse, idem
  * @param storiesBottom bas de la rangée de stories, idem
@@ -33,6 +34,7 @@ class ScreenRead(
     val topTabsBottom: Int? = null,
     val tabs: Map<String, Screen> = emptyMap(),
     val zone: Rect? = null,
+    val bar: Rect? = null,
 )
 
 object ScreenReader {
@@ -58,11 +60,11 @@ object ScreenReader {
     private val CHOSEN = mapOf(TargetApp.INSTAGRAM to listOf("clips_tab", "feed_tab", "search_tab", "direct_tab", "profile_tab"))
 
     /** @param tabsTop comme dans [ScreenRead] */
-    class Glance(val marks: Set<String>, val tabsTop: Int?, val zone: Rect? = null) {
+    class Glance(val marks: Set<String>, val tabsTop: Int?, val zone: Rect? = null, val bar: Rect? = null) {
         /** Assez pour poser le blocage. Les détails viennent avec la lecture complète. */
         fun toRead(root: AccessibilityNodeInfo, app: TargetApp, activity: String?) = ScreenRead(
             ScreenSnapshot(app, activity, ids = marks, selectedIds = marks), Rect().also(root::getBoundsInScreen),
-            tabsTop, searchBottom = null, storiesBottom = null, zone = zone,
+            tabsTop, searchBottom = null, storiesBottom = null, zone = zone, bar = bar,
         )
     }
 
@@ -80,12 +82,21 @@ object ScreenReader {
             found.isNotEmpty()
         }
         var tabsTop: Int? = null
+        val buttons = Rect()
         for (id in CHOSEN[app].orEmpty()) for (tab in root.find(id)) {
             if (tab.isSelected) marks += id
             tab.getBoundsInScreen(box)
-            if (isLow(box.top, screen)) tabsTop = minOf(tabsTop ?: box.top, box.top)
+            if (isLow(box.top, screen)) {
+                tabsTop = minOf(tabsTop ?: box.top, box.top)
+                buttons.union(box)
+            }
         }
-        return Glance(marks, tabsTop, zone)
+        return Glance(marks, tabsTop, zone, floating(buttons, screen))
+    }
+
+    /** Un menu en pastille ne touche pas les bords : on voit le contenu tout autour. */
+    private fun floating(buttons: Rect, screen: Rect): Rect? = buttons.takeIf {
+        !it.isEmpty && it.left > screen.left + screen.width() / 50 && it.right < screen.right - screen.width() / 50
     }
 
     /** Toujours les mêmes repères ? Encore moins de questions, le cas de loin le plus courant. */
@@ -173,6 +184,7 @@ object ScreenReader {
         var storiesBottom: Int? = null
         var field: Field? = null
         var zone: Rect? = null
+        val buttons = Rect()
         val tabs = HashMap<String, Screen>()
         val media = LinkedHashSet<String>()
         val box = Rect()
@@ -200,6 +212,7 @@ object ScreenReader {
                     ids += id
                     if (node.isSelected) selectedIds += id
                     if (id in TABS) tab(box.top)
+                    if (id in CHOSEN[app].orEmpty() && isLow(box.top, screen)) buttons.union(box)
                     if (id == "action_bar_search_edit_text") searchBottom = box.bottom
                 }
                 if (app == TargetApp.INSTAGRAM && storiesBottom == null && isStories(node, id, box, screen)) storiesBottom = box.bottom
@@ -233,6 +246,7 @@ object ScreenReader {
         return ScreenRead(
             ScreenSnapshot(app, activity, ids, selectedIds, selectedLabels, pager != null, lite = isLite(root), field = field, media = media),
             screen, tabsTop, searchBottom, storiesBottom, pager?.let(::pageOf), tabs = tabs, zone = zone,
+            bar = floating(buttons, screen),
         )
     }
 

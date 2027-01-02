@@ -2,6 +2,7 @@ package app.noscrool.guard
 
 import android.accessibilityservice.AccessibilityService
 import android.content.Context
+import android.graphics.Canvas
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.os.Build
@@ -29,6 +30,7 @@ import app.noscrool.ui.button
 import app.noscrool.ui.center
 import app.noscrool.ui.column
 import app.noscrool.ui.dp
+import app.noscrool.ui.leaveOut
 import app.noscrool.ui.link
 import app.noscrool.ui.moves
 import app.noscrool.ui.poster
@@ -84,6 +86,43 @@ class Veil(private val service: AccessibilityService, private val actions: VeilA
 
     val isVisible: Boolean get() = shown != null
 
+    /** Le menu flottant de l'appli, s'il y en a un : on couvre aussi autour de lui. */
+    var bar: Rect? = null
+
+    /** Le bas de l'écran, barre de navigation exclue. */
+    var floor = 0
+    private var skirt: View? = null
+    private var skirted: Rect? = null
+
+    /**
+     * Sous le voile, une bande que le doigt traverse : le voile s'arrête au-dessus du menu pour qu'on puisse
+     * le toucher, mais la vidéo se voyait autour.
+     */
+    private fun dress(place: Rect) {
+        val menu = bar ?: return undress()
+        val band = Rect(place.left, place.bottom, place.right, floor)
+        if (band.height() <= 0) return undress()
+        val wanted = Rect(menu).apply { offset(-band.left, -band.top) }
+        if (skirt != null && skirted == Rect(band).apply { union(wanted) }) return
+        undress()
+        val view = object : View(service) {
+            override fun onDraw(canvas: Canvas) {
+                canvas.leaveOut(wanted, context.dp(2))
+                canvas.drawColor(context.getColor(R.color.floor))
+            }
+        }
+        val params = params(band).apply { flags = flags or NOT_TOUCHABLE }
+        params.title = "Scrouleau menu"
+        windows.addView(view, params)
+        skirt = view
+        skirted = Rect(band).apply { union(wanted) }
+    }
+
+    private fun undress() {
+        skirt?.let(windows::removeViewImmediate)
+        skirt = null
+    }
+
     /** Ce qui est affiché ne bouge pas : ça arrive et ça part d'un coup. */
     private var instant = false
 
@@ -104,6 +143,7 @@ class Veil(private val service: AccessibilityService, private val actions: VeilA
 
     private fun show(what: Any, place: Rect, next: Boolean = false, plain: Boolean = false, make: () -> View) {
         setWindow(place, stops = true)
+        if (what != OFF_SWITCH) dress(place) else undress()
         if (shown == what) return
         val arrives = shown == null
         shown = what
@@ -154,6 +194,7 @@ class Veil(private val service: AccessibilityService, private val actions: VeilA
 
     /** Sans attendre la fin du mouvement : le service s'arrête. */
     fun drop() {
+        undress()
         dropSheet()
         frame?.let(windows::removeViewImmediate)
         unsilence()
@@ -205,6 +246,7 @@ class Veil(private val service: AccessibilityService, private val actions: VeilA
     }
 
     private fun vanish() {
+        undress()
         if (shown == null) return
         shown = null
         drawing?.let(handler::removeCallbacks)

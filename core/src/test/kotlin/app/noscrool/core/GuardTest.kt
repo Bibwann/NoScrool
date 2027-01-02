@@ -588,6 +588,9 @@ class ScreenClassifierTest {
         assertEquals(DM, tt(label = "boîte de réception, 3 nouvelles"))
         assertEquals(OTHER, tt(label = "profil"))
         assertEquals(null, tt(pager = false), "entre deux écrans")
+        assertEquals(REELS_TAB, tt(label = "accueil", pager = false), "lecteur non reconnu")
+        assertEquals(REELS_TAB, tt(label = "pour toi", pager = false))
+        assertEquals(OTHER, tt(label = "profil", pager = false))
         assertEquals(DM, tt(activity = "com.ss.android.ugc.aweme.im.sdk.chat.ChatRoomActivity", pager = false))
         assertEquals(REELS, tt(activity = "com.ss.android.ugc.aweme.detail.ui.DetailActivity"))
     }

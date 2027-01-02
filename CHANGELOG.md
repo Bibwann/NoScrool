@@ -1,5 +1,12 @@
 # Changements
 
+## 1.20
+
+- Fil Instagram : le cache glisse à chaque image de l'écran au lieu de sauter, et laisse voir moins de vidéo pendant le défilement.
+- Menu flottant d'Instagram : la vidéo ne se voit plus autour, dans le fil comme sur les Reels.
+- TikTok : le fil est aussi reconnu à son onglet, quand son lecteur ne l'est pas.
+- Un guide d'installation : [docs/installer.md](docs/installer.md).
+
 ## 1.19
 
 - Ce qui est fermé montre le logo, sans un mot. Plus d'affiche en plein écran avec des boutons.

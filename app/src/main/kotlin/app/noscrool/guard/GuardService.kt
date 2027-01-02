@@ -671,6 +671,8 @@ class GuardService : AccessibilityService(), VeilActions {
         val read = read ?: return
         val shut = decision is Decision.Gate || decision is Decision.Blocked
         val now = SystemClock.elapsedRealtime()
+        veil.bar = read.bar
+        veil.floor = wholeScreen().bottom
         when {
             shut && !forecast.leavesScroll(now) -> {
                 if (!veil.isVisible) seal.onShut(SystemClock.uptimeMillis())
@@ -687,7 +689,8 @@ class GuardService : AccessibilityService(), VeilActions {
         if (decision == Decision.Scrolling && settings.counter) tally.show(info, read.window) else tally.hide()
         val hides = app == TargetApp.INSTAGRAM && surface == Surface.FEED && !onWeb() && !shut &&
             settings.hideFeedReels && !settings.limitFeed && decision != Decision.Paused && !forecast.isOpen(now)
-        if (hides) covers.start(read.tabsTop ?: wholeScreen().bottom) else covers.stop()
+        // Sous un menu flottant le fil continue : le cache descend avec lui, et ne découpe que le menu.
+        if (hides) covers.start(read.tabsTop?.takeIf { read.bar == null } ?: wholeScreen().bottom, read.bar) else covers.stop()
     }
 
     /** La place à couvrir. Sans barre d'onglets, jusqu'en bas : une bande libre suffirait pour scroller. */

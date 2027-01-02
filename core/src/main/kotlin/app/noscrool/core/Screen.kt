@@ -203,6 +203,7 @@ object ScreenClassifier {
     )
     private val TT_INBOX = MESSAGES + "activité"
     private val TT_FRIENDS = setOf("friends", "ami(e)s", "amis")
+    private val TT_FEED = TT_FRIENDS + setOf("home", "accueil", "for you", "pour toi")
     private val YT_TABS = setOf("subscriptions", "abonnements", "you", "vous", "library", "bibliothèque")
     private val HOME = setOf(
         "home", "accueil", "for you", "pour toi", "pour vous", "search", "recherche", "rechercher", "explore", "explorer", "discover", "découvrir",
@@ -217,7 +218,8 @@ object ScreenClassifier {
         }
         if (s.hasLabel(TT_INBOX)) return Screen(Surface.MESSAGES)
         if (s.hasLabel(PROFILE)) return Screen(Surface.OTHER)
-        return if (s.fullScreenPager) Screen(Surface.REELS, viaTab = true) else null
+        // Le lecteur change de nom d'une version à l'autre : l'onglet du fil sélectionné suffit.
+        return if (s.fullScreenPager || s.hasLabel(TT_FEED)) Screen(Surface.REELS, viaTab = true) else null
     }
 
     /** Snapchat garde sa barre d'onglets sous Spotlight, sauf quand la vidéo vient d'une conversation. */

@@ -8,6 +8,7 @@ Appli Android qui limite le scroll dans Instagram, TikTok, YouTube, Snapchat, Fa
 
 - **Quota par jour** : 60 scrolls et 30 min par défaut, communs à toutes les applis. Le premier atteint bloque. La journée change à 4 h.
 - **Vidéos des potes** : une vidéo ouverte depuis une conversation (Instagram, TikTok) ou un lien reçu sur WhatsApp, Messenger, Discord, Telegram, Signal, Snapchat ou SMS passe toujours, même quota épuisé et même la nuit, pendant 10 min au plus. Au premier swipe vers la suivante, c'est du scroll.
+- **Blocage** : ce qui est fermé est remplacé par le logo. Les messages restent accessibles par le menu de l'appli.
 - **Compteur** : un petit rouleau au bord de l'écran montre ce qu'il te reste pendant que tu scrolles.
 - **Attente** de 8 s avant de commencer à scroller : un compte à rebours, puis ▶. Partir par les onglets ou le bouton retour compte comme renoncer.
 - **Coupure** de 15 min après 10 min d'affilée.
@@ -36,22 +37,14 @@ Un scroll, c'est passer à la vidéo suivante, ou un coup de pouce dans un fil.
 
 ## Installer
 
-Il faut Android 10 ou plus.
+Android 10 ou plus.
 
-1. Télécharge `Scrouleau.apk` depuis les [Releases](../../releases/latest) et ouvre-le.
-2. Ouvre Scrouleau, touche « Ouvrir Accessibilité », lis ce que l'appli regarde, accepte, puis active Scrouleau.
-3. Si Android affiche « Paramètre restreint » : infos de l'appli, ⋮ en haut à droite, « Autoriser les paramètres restreints », puis recommence l'étape 2.
-4. Dans Réglages, section Droits, touche « Donner » sur chaque ligne :
+1. Télécharge [`Scrouleau.apk`](../../releases/latest/download/Scrouleau.apk) et ouvre-le.
+2. Dans Scrouleau, touche « Activer », accepte, puis allume Scrouleau dans Accessibilité.
+3. « Paramètre restreint » : infos de l'appli, ⋮, « Autoriser les paramètres restreints », puis recommence l'étape 2.
+4. Réglages → Droits : « Donner » sur chaque ligne.
 
-| Droit | Pourquoi |
-| --- | --- |
-| Accessibilité | voir quel écran est ouvert et poser le blocage |
-| Batterie sans limite | éviter que le téléphone éteigne le blocage (fréquent sur Samsung, Xiaomi, Oppo, Huawei) |
-| Temps d'utilisation | vérifier le vrai temps passé, même quand le blocage était éteint |
-| Notifications (facultatif) | te prévenir si le blocage s'est éteint |
-| Installer des applis (facultatif) | se mettre à jour tout seul |
-
-La Protection avancée d'Android peut empêcher l'installation ou couper l'accès à l'accessibilité. Il faut la laisser désactivée.
+**[Le guide complet](docs/installer.md)** : Play Protect, droits, réglages de batterie par marque, dépannage.
 
 ## Mises à jour automatiques
 
@@ -109,7 +102,7 @@ python3 tools/dessins/generer.py      # redessine le chat et l'icône
 | `core` | toute la logique en Kotlin pur : règles, quotas, pauses, bilan |
 | `app/src/main` | service d'accessibilité, écran de blocage, interface |
 | `app/src/direct`, `app/src/play` | ce qui change d'une version à l'autre |
-| `docs` | [mise en production](docs/mise-en-prod.md), [textes légaux](docs/legal), [sources santé](docs/sante.md), [direction artistique](docs/da.md) |
+| `docs` | [installation](docs/installer.md), [mise en production](docs/mise-en-prod.md), [textes légaux](docs/legal), [sources santé](docs/sante.md), [direction artistique](docs/da.md) |
 | `fastlane` | textes et images de la fiche Play Store |
 | `tools/dessins` | générateurs des dessins |
 
