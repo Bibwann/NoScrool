@@ -42,9 +42,8 @@ fun MainActivity.settingsPage(engine: Engine): Sheet = Sheet(this).apply {
     add(heading("Limites", R.drawable.st_rouleau, if (second) 25f else 40f), top = if (second) 22 else 0)
     add(
         text(
-            if (engine.store.pending != null) "Une partie de tes changements est plus souple : elle s'appliquera demain à 4 h."
-            else if (engine.guard.settings.lock) "Plus strict : tout de suite. Plus souple : il faut dérouler un rouleau, et ça s'applique demain à 4 h."
-            else "Plus strict : tout de suite. Plus souple : demain à 4 h, pour ne pas céder sur le moment.",
+            if (engine.store.pending != null) "Changement plus souple prévu demain à 4 h."
+            else "Plus strict : tout de suite. Plus souple : demain.",
             17f, voice = if (engine.store.pending != null) Voice.STRONG else Voice.BODY,
         ),
         top = 6,
@@ -73,8 +72,8 @@ fun MainActivity.settingsPage(engine: Engine): Sheet = Sheet(this).apply {
     add(stepper("Scrolls par jour", "${s.scrollsPerDay}", s.scrollsPerDay, 0..300, 10) { change(s.copy(scrollsPerDay = it)) }, top = 16)
     add(stepper("Temps par jour", "${s.minutesPerDay} min", s.minutesPerDay, 0..120, 5) { change(s.copy(minutesPerDay = it)) })
     add(stepper("Coupure après", "${s.sessionMinutes} min", s.sessionMinutes, 5..60, 5) { change(s.copy(sessionMinutes = it)) })
-    add(stepper("Durée de la coupure", "${s.breakMinutes} min", s.breakMinutes, 5..60, 5) { change(s.copy(breakMinutes = it)) })
-    add(stepper("Attente avant de scroller", "${s.gateSeconds} s", s.gateSeconds, 0..60, 1) { change(s.copy(gateSeconds = it)) })
+    add(stepper("Durée coupure", "${s.breakMinutes} min", s.breakMinutes, 5..60, 5) { change(s.copy(breakMinutes = it)) })
+    add(stepper("Attente", "${s.gateSeconds} s", s.gateSeconds, 0..60, 1) { change(s.copy(gateSeconds = it)) })
     add(stepper("Pauses par jour", "${s.pausesPerDay}", s.pausesPerDay, 0..10, 1) { change(s.copy(pausesPerDay = it)) })
 
     band(R.color.night) {
@@ -84,7 +83,7 @@ fun MainActivity.settingsPage(engine: Engine): Sheet = Sheet(this).apply {
                 add(Sticker(context, if (s.nightEnabled) R.drawable.cat_face_good else R.drawable.cat_face_high), top = 12, width = dp(75), height = dp(64))
             },
         )
-        add(toggle("Bloquer le scroll la nuit", s.nightEnabled, dark = true) { change(s.copy(nightEnabled = it)) }, top = 2)
+        add(toggle("Bloquer la nuit", s.nightEnabled, dark = true) { change(s.copy(nightEnabled = it)) }, top = 2)
         if (s.nightEnabled) {
             add(time("Début", s.nightStart) { change(s.copy(nightStart = it)) })
             add(time("Fin", s.nightEnd) { change(s.copy(nightEnd = it)) })
@@ -98,9 +97,9 @@ fun MainActivity.settingsPage(engine: Engine): Sheet = Sheet(this).apply {
     shown.forEach { app ->
         add(toggle(app.label, app in s.apps) { change(s.copy(apps = if (it) s.apps + app else s.apps - app)) }, top = 2)
         if (app == TargetApp.INSTAGRAM && app in s.apps) {
-            add(toggle("Cacher les Reels du fil Instagram", s.hideFeedReels) { change(s.copy(hideFeedReels = it)) })
-            add(toggle("Limiter tout le fil Instagram", s.limitFeed) { change(s.copy(limitFeed = it)) })
-            add(toggle("Explorer Instagram", s.limitExplore) { change(s.copy(limitExplore = it)) })
+            add(toggle("Cacher les Reels du fil", s.hideFeedReels) { change(s.copy(hideFeedReels = it)) })
+            add(toggle("Limiter tout le fil", s.limitFeed) { change(s.copy(limitFeed = it)) })
+            add(toggle("Explorer", s.limitExplore) { change(s.copy(limitExplore = it)) })
         }
     }
     if (others.isNotEmpty()) {
@@ -112,9 +111,9 @@ fun MainActivity.settingsPage(engine: Engine): Sheet = Sheet(this).apply {
             width = LinearLayout.LayoutParams.WRAP_CONTENT,
         )
     }
-    add(toggle("Leurs sites dans le navigateur", s.limitWeb) { change(s.copy(limitWeb = it)) })
-    add(toggle("Afficher ce qu'il reste pendant le scroll", s.counter) { change(s.copy(counter = it)) })
-    add(toggle("Fermer dès que je touche un onglet", engine.store.taps == 1) { engine.store.taps = if (it) 1 else 2 })
+    add(toggle("Leurs sites web", s.limitWeb) { change(s.copy(limitWeb = it)) })
+    add(toggle("Compteur à l'écran", s.counter) { change(s.copy(counter = it)) })
+    add(toggle("Fermer au toucher d'un onglet", engine.store.taps == 1) { engine.store.taps = if (it) 1 else 2 })
 
     Edition.updates(this@settingsPage)?.let {
         perforation()
@@ -136,8 +135,7 @@ fun MainActivity.settingsPage(engine: Engine): Sheet = Sheet(this).apply {
     add(toggle("Rendre l'arrêt pénible", s.lock) { change(s.copy(lock = it)) }, top = 6)
     add(
         text(
-            if (s.lock) "Pour assouplir une limite, il faut vider un rouleau au doigt. Pour éteindre, il faut aussi recopier une phrase. ${if (Edition.GUARDS_SETTINGS) "Pareil si tu passes par les réglages d'Android. " else ""}Chaque fois, le rouleau s'allonge."
-            else "Un simple bouton suffit, ici ou dans les réglages d'Android.",
+            if (s.lock) "Rouleau à vider, puis phrase à recopier." else "Un bouton suffit.",
             17f,
         ),
         top = 2,
@@ -158,7 +156,7 @@ fun MainActivity.settingsPage(engine: Engine): Sheet = Sheet(this).apply {
     add(heading("À propos", R.drawable.st_patte), top = 22)
     val about = add(
         text(
-            "Version ${BuildConfig.VERSION_NAME}. Scrouleau est un logiciel libre, gratuit et sans pub. Il n'est lié à aucune des applis qu'il limite. Ce n'est pas un dispositif médical.",
+            "Version ${BuildConfig.VERSION_NAME}. Libre, gratuit, sans pub. Indépendant des applis limitées. Pas un dispositif médical.",
             17f,
         ),
         top = 6,
@@ -219,8 +217,8 @@ private fun MainActivity.diagnostic(): View = column().apply {
     add(
         text(
             when {
-                Diagnostic.isRunning(now) -> "Enregistrement en cours (2 min). Va dans l'appli qui pose problème, ouvre le fil, une conversation et une vidéo envoyée par un pote, puis reviens ici."
-                else -> "Si une appli change, la détection peut se tromper. Le diagnostic note les identifiants techniques des écrans pendant 2 min, pas tes messages."
+                Diagnostic.isRunning(now) -> "2 min : va dans l'appli qui bugue, puis reviens."
+                else -> "Note les noms techniques des écrans pendant 2 min. Pas tes messages."
             },
             17f,
         ),

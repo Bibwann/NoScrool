@@ -1,5 +1,14 @@
 # Changements
 
+## 1.19
+
+- Ce qui est fermé montre le logo, sans un mot. Plus d'affiche en plein écran avec des boutons.
+- L'attente avant de scroller : un compte à rebours, puis ▶. Partir compte comme renoncer.
+- Moins de texte partout dans l'appli.
+- Fil Instagram : les stories ne sont plus cachées, et les vidéos qui passaient au travers le sont.
+- Le cache suit mieux les vidéos pendant le défilement.
+- Glisser des Reels vers les messages ne les recouvre plus.
+
 ## 1.18
 
 - Le fil Instagram est libre et les scrolls n'y sont plus comptés : seuls les Reels qui s'y glissent sont cachés. « Limiter tout le fil » reste possible dans Réglages.

@@ -9,7 +9,7 @@ Appli Android qui limite le scroll dans Instagram, TikTok, YouTube, Snapchat, Fa
 - **Quota par jour** : 60 scrolls et 30 min par défaut, communs à toutes les applis. Le premier atteint bloque. La journée change à 4 h.
 - **Vidéos des potes** : une vidéo ouverte depuis une conversation (Instagram, TikTok) ou un lien reçu sur WhatsApp, Messenger, Discord, Telegram, Signal, Snapchat ou SMS passe toujours, même quota épuisé et même la nuit, pendant 10 min au plus. Au premier swipe vers la suivante, c'est du scroll.
 - **Compteur** : un petit rouleau au bord de l'écran montre ce qu'il te reste pendant que tu scrolles.
-- **Attente** de 8 s avant de commencer à scroller, avec « Non merci » en premier.
+- **Attente** de 8 s avant de commencer à scroller : un compte à rebours, puis ▶. Partir par les onglets ou le bouton retour compte comme renoncer.
 - **Coupure** de 15 min après 10 min d'affilée.
 - **Nuit** : scroll bloqué de 22 h 30 à 7 h.
 - **Pauses** : 3 par jour, de 5 à 15 min (5 max la nuit). Il faut donner une raison et attendre 10 s, puis 30 s, puis 60 s. La pause se ferme seule à la fin, ou 2 min après avoir quitté les applis.
@@ -18,7 +18,7 @@ Appli Android qui limite le scroll dans Instagram, TikTok, YouTube, Snapchat, Fa
 - **Surveillance** : si le téléphone éteint le blocage, une notification te prévient, et le temps passé dans les applis pendant ce temps est affiché.
 - **Bilan santé** : analyse de tes 7 derniers jours et résumé des études, voir [docs/sante.md](docs/sante.md).
 
-Dans YouTube, seuls les Shorts sont limités. Instagram Lite est limité en entier : ses écrans ne se distinguent pas, donc « Aller à mes messages » ouvre l'appli normale ou le site. Dans Instagram, les Reels et Explorer (qui se décoche). Le fil d'accueil est libre, mais les Reels qui s'y glissent sont cachés ; on peut aussi le limiter en entier. Les stories ne sont pas comptées, et leur rangée reste accessible quand le fil est bloqué.
+Dans YouTube, seuls les Shorts sont limités. Instagram Lite est limité en entier : ses écrans ne se distinguent pas, donc ses messages se lisent dans l'appli normale ou sur le site. Dans Instagram, les Reels et Explorer (qui se décoche). Le fil d'accueil est libre, mais les Reels qui s'y glissent sont cachés ; on peut aussi le limiter en entier. Les stories ne sont pas comptées, et leur rangée reste accessible quand le fil est bloqué.
 
 Les autres sont reconnues à leurs onglets et à la forme de leurs écrans :
 

@@ -67,12 +67,6 @@ enum class TargetApp(val label: String, val packages: Set<String>, val kind: Kin
             Kind.WATCH -> null
         }
 
-    /** On y fait surtout autre chose que scroller : l'écran de blocage ramène à l'appli au lieu d'en sortir. */
-    val isMostlyFree: Boolean get() = this == YOUTUBE || this == SNAPCHAT || kind == Kind.WATCH
-
-    /** Ce que s'y envoient les potes. */
-    val isVideo: Boolean get() = kind == Kind.KNOWN || kind == Kind.CLIPS || kind == Kind.WATCH || this == FACEBOOK
-
     companion object {
         /** Les seules applis surveillées jusqu'à la version 1.15. */
         const val FIRST = 3

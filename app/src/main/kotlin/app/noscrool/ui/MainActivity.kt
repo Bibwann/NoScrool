@@ -58,7 +58,7 @@ class MainActivity : Activity() {
         }
         effort = column(16).apply {
             setBackgroundColor(getColor(R.color.floor))
-            add(text("Plus souple ? Déroule d'abord le rouleau. Ça comptera demain à 4 h.", 17f, R.color.on_wall, Voice.STRONG))
+            add(text("Plus souple ? Déroule d'abord.", 17f, R.color.on_wall, Voice.STRONG))
             add(
                 row().apply {
                     add(button("Laisser", true, wall = true) { giveUp() }, width = 0, weight = 1f)

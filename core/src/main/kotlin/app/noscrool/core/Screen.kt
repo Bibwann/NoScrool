@@ -129,7 +129,8 @@ object ScreenClassifier {
         else -> listOf(s.ids, s.selectedIds, s.selectedLabels, s.shape, s.field, s.activity).hashCode()
     }
 
-    private val IG_REELS = setOf(
+    /** Les vues qui disent qu'un lecteur de Reels est là. */
+    val IG_REELS = setOf(
         "clips_viewer_view_pager", "root_clips_layout", "clips_swipe_refresh_container",
     )
     private val IG_THREAD = listOf("direct_thread", "row_thread_composer", "thread_message_list")

@@ -19,9 +19,9 @@ import app.noscrool.core.Web
  * @param searchBottom bas de la barre de recherche ou d'adresse, idem
  * @param storiesBottom bas de la rangée de stories, idem
  * @param topTabsBottom bas d'une barre d'onglets placée en haut, idem
- * @param messages bouton qui mène aux messages
  * @param tabs où mène chaque onglet, par son nom
  * @param page de quoi reconnaître la vidéo affichée au centre, quand elles s'enchaînent
+ * @param zone place du lecteur de Reels : à moitié hors de l'écran quand tu glisses d'un onglet à l'autre
  */
 class ScreenRead(
     val snapshot: ScreenSnapshot,
@@ -29,10 +29,10 @@ class ScreenRead(
     val tabsTop: Int?,
     val searchBottom: Int?,
     val storiesBottom: Int?,
-    val messages: AccessibilityNodeInfo?,
     val page: Int? = null,
     val topTabsBottom: Int? = null,
     val tabs: Map<String, Screen> = emptyMap(),
+    val zone: Rect? = null,
 )
 
 object ScreenReader {
@@ -48,7 +48,6 @@ object ScreenReader {
         "pivot_bar", "bottom_bar_container", // YouTube
         ScreenClassifier.SC_INBOX, // Snapchat
     )
-    private val MESSAGES = setOf("direct_tab", "action_bar_inbox_button", ScreenClassifier.SC_INBOX)
 
     /** Ce qui distingue les écrans entre eux : un lecteur, un bouton retour, ou l'onglet choisi. */
     private val PRESENT = mapOf(
@@ -59,11 +58,11 @@ object ScreenReader {
     private val CHOSEN = mapOf(TargetApp.INSTAGRAM to listOf("clips_tab", "feed_tab", "search_tab", "direct_tab", "profile_tab"))
 
     /** @param tabsTop comme dans [ScreenRead] */
-    class Glance(val marks: Set<String>, val tabsTop: Int?, val messages: AccessibilityNodeInfo?) {
+    class Glance(val marks: Set<String>, val tabsTop: Int?, val zone: Rect? = null) {
         /** Assez pour poser le blocage. Les détails viennent avec la lecture complète. */
         fun toRead(root: AccessibilityNodeInfo, app: TargetApp, activity: String?) = ScreenRead(
             ScreenSnapshot(app, activity, ids = marks, selectedIds = marks), Rect().also(root::getBoundsInScreen),
-            tabsTop, searchBottom = null, storiesBottom = null, messages = messages,
+            tabsTop, searchBottom = null, storiesBottom = null, zone = zone,
         )
     }
 
@@ -72,27 +71,43 @@ object ScreenReader {
      * Chaque question attend que l'appli réponde, et elle répond mal quand tu swipes sans arrêt.
      */
     fun glance(root: AccessibilityNodeInfo, app: TargetApp): Glance {
-        val marks = PRESENT[app].orEmpty().filterTo(HashSet()) { root.find(it).isNotEmpty() }
         val screen = Rect().also(root::getBoundsInScreen)
         val box = Rect()
+        var zone: Rect? = null
+        val marks = PRESENT[app].orEmpty().filterTo(HashSet()) { id ->
+            val found = root.onScreen(id, screen)
+            if (id == REEL_PAGER) zone = found.firstOrNull()?.let { Rect().also(it::getBoundsInScreen) }
+            found.isNotEmpty()
+        }
         var tabsTop: Int? = null
-        var messages: AccessibilityNodeInfo? = null
         for (id in CHOSEN[app].orEmpty()) for (tab in root.find(id)) {
             if (tab.isSelected) marks += id
-            if (id in MESSAGES) messages = tab
             tab.getBoundsInScreen(box)
             if (isLow(box.top, screen)) tabsTop = minOf(tabsTop ?: box.top, box.top)
         }
-        return Glance(marks, tabsTop, messages)
+        return Glance(marks, tabsTop, zone)
     }
 
     /** Toujours les mêmes repères ? Encore moins de questions, le cas de loin le plus courant. */
-    fun stillShows(root: AccessibilityNodeInfo, app: TargetApp, marks: Set<String>): Boolean =
-        CHOSEN[app].orEmpty().filter(marks::contains).all { id -> root.find(id).any { it.isSelected } } &&
-            PRESENT[app].orEmpty().all { root.find(it).isNotEmpty() == it in marks }
+    fun stillShows(root: AccessibilityNodeInfo, app: TargetApp, marks: Set<String>): Boolean {
+        val screen = Rect().also(root::getBoundsInScreen)
+        return CHOSEN[app].orEmpty().filter(marks::contains).all { id -> root.find(id).any { it.isSelected } } &&
+            PRESENT[app].orEmpty().all { root.onScreen(it, screen).isNotEmpty() == it in marks }
+    }
 
-    private fun AccessibilityNodeInfo.find(id: String) =
-        findAccessibilityNodeInfosByViewId("$packageName:id/$id").orEmpty().filter { it.isVisibleToUser }
+    private fun AccessibilityNodeInfo.all(id: String) = findAccessibilityNodeInfosByViewId("$packageName:id/$id").orEmpty()
+
+    private fun AccessibilityNodeInfo.find(id: String) = all(id).filter { it.isVisibleToUser }
+
+    /** Visible, et pour de bon : voir [isPeeking]. */
+    private fun AccessibilityNodeInfo.onScreen(id: String, screen: Rect) =
+        find(id).filterNot { node -> isPeeking(id, Rect().also(node::getBoundsInScreen), screen) }
+
+    /**
+     * Instagram fait glisser ses onglets côte à côte : en allant aux messages, le lecteur de Reels dépasse encore
+     * sur le bord. Moins d'une moitié d'écran, ce n'est plus là que tu es.
+     */
+    private fun isPeeking(id: String, box: Rect, screen: Rect) = id in ScreenClassifier.IG_REELS && box.width() < screen.width() / 2
 
     /** Une vraie barre d'onglets est collée en bas. Plus haute, on pourrait y swiper. */
     private fun isLow(top: Int, screen: Rect) = top > screen.top + screen.height() * TABS_FROM / 100
@@ -139,7 +154,7 @@ object ScreenReader {
         return ScreenRead(
             ScreenSnapshot(app), screen,
             tabsTop = address?.top?.takeIf { !onTop }, searchBottom = address?.bottom?.takeIf { onTop },
-            storiesBottom = null, messages = null,
+            storiesBottom = null,
         )
     }
 
@@ -156,8 +171,8 @@ object ScreenReader {
         var tabsTop: Int? = null
         var searchBottom: Int? = null
         var storiesBottom: Int? = null
-        var messages: AccessibilityNodeInfo? = null
         var field: Field? = null
+        var zone: Rect? = null
         val tabs = HashMap<String, Screen>()
         val media = LinkedHashSet<String>()
         val box = Rect()
@@ -179,11 +194,12 @@ object ScreenReader {
                 isList = node.isScrollable && box.height() >= screen.height() / 2 && !isSideways(node)
                 // Snapchat prépare Spotlight en miniature sur d'autres écrans.
                 val id = node.shortId()?.takeIf { it != ScreenClassifier.SPOTLIGHT || box.height() >= screen.height() * 4 / 10 }
+                    ?.takeUnless { isPeeking(it, box, screen) }
+                if (id == REEL_PAGER) zone = Rect(box)
                 if (id != null) {
                     ids += id
                     if (node.isSelected) selectedIds += id
                     if (id in TABS) tab(box.top)
-                    if (id in MESSAGES) messages = node
                     if (id == "action_bar_search_edit_text") searchBottom = box.bottom
                 }
                 if (app == TargetApp.INSTAGRAM && storiesBottom == null && isStories(node, id, box, screen)) storiesBottom = box.bottom
@@ -204,10 +220,7 @@ object ScreenReader {
                             TargetApp.SNAPCHAT -> ScreenClassifier.isMessagesLabel(label)
                             else -> false
                         }
-                        if (inbox && box.top > screen.top + screen.height() * 4 / 5) {
-                            messages = node
-                            tab(box.top)
-                        }
+                        if (inbox && box.top > screen.top + screen.height() * 4 / 5) tab(box.top)
                     }
                 }
                 val tall = box.height() >= screen.height() * 6 / 10
@@ -219,33 +232,28 @@ object ScreenReader {
 
         return ScreenRead(
             ScreenSnapshot(app, activity, ids, selectedIds, selectedLabels, pager != null, lite = isLite(root), field = field, media = media),
-            screen, tabsTop, searchBottom, storiesBottom, messages, pager?.let(::pageOf), tabs = tabs,
+            screen, tabsTop, searchBottom, storiesBottom, pager?.let(::pageOf), tabs = tabs, zone = zone,
         )
     }
 
-    /** Les vidéos du fil qui sont des Reels : grandes, et qui se disent Reel ou clip. */
-    fun feedReels(root: AccessibilityNodeInfo): List<AccessibilityNodeInfo> {
-        val screen = Rect().also(root::getBoundsInScreen)
+    /** Ce qu'il faut suivre dans le fil : les vidéos, et l'en-tête sous lequel elles passent. */
+    class FeedReels(val header: AccessibilityNodeInfo?, val reels: List<AccessibilityNodeInfo>)
+
+    /**
+     * Les vidéos du fil, celles qui vont entrer à l'écran comprises : Instagram en fait des Reels, quel que soit le nom
+     * de leur vue. Demandées par leur identifiant : fouiller le texte de tout le fil ferait ramer, et la rangée
+     * des stories s'appelle elle aussi « reels ».
+     */
+    fun feedReels(root: AccessibilityNodeInfo): FeedReels {
         // Sous des commentaires ouverts, le fil reste là : le cache passerait par-dessus.
-        if (root.findAccessibilityNodeInfosByViewId("${root.packageName}:id/bottom_sheet_container").orEmpty().any { it.isVisibleToUser }) return emptyList()
-        val found = ArrayList<AccessibilityNodeInfo>()
-        val boxes = ArrayList<Rect>()
-        val byId = FEED_REELS.asSequence().flatMap { root.findAccessibilityNodeInfosByViewId("${root.packageName}:id/$it").orEmpty() }
-        val byName = root.findAccessibilityNodeInfosByText("reel").orEmpty().asSequence()
-            .filter { node -> node.contentDescription?.let { ScreenClassifier.isReelPost(it.toString()) } == true }
-        for (node in byId + byName) {
-            if (!node.isVisibleToUser) continue
-            val box = Rect().also(node::getBoundsInScreen)
-            // Une légende ou la rangée des stories parlent aussi de reels, en tout petit.
-            if (box.width() < screen.width() * 6 / 10 || box.height() < screen.height() / 12) continue
-            if (boxes.any { Rect.intersects(it, box) }) continue
-            found += node
-            boxes += box
-        }
-        return found
+        if (root.find("bottom_sheet_container").isNotEmpty()) return FeedReels(null, emptyList())
+        val videos = FEED_VIDEOS.flatMap { root.all(it) }
+        val named = root.all("media_group").filter { node -> node.contentDescription?.let { ScreenClassifier.isReelPost(it.toString()) } == true }
+        return FeedReels(root.find("main_feed_action_bar").firstOrNull(), videos + named)
     }
 
-    private val FEED_REELS = listOf("clips_video_container", "clips_media_component", "clips_single_media_component")
+    private val FEED_VIDEOS = listOf("clips_video_container", "clips_media_component", "clips_single_media_component", "video_container")
+    private const val REEL_PAGER = "clips_viewer_view_pager"
 
     private fun HashMap<String, Screen>.learn(app: TargetApp, id: String?, label: String) {
         ScreenClassifier.tab(app, id, label.lowercase())?.let { put(ScreenClassifier.tabName(label), it) }
@@ -265,7 +273,6 @@ object ScreenReader {
         var pager: AccessibilityNodeInfo? = null
         var tabsTop: Int? = null
         var topTabs: Int? = null
-        var messages: AccessibilityNodeInfo? = null
         var title: String? = null
         var field: Field? = null
         var back: Int? = null
@@ -309,9 +316,8 @@ object ScreenReader {
                         if (low || high && app == TargetApp.FACEBOOK) tabs.learn(app, null, label)
                         if (node.isClickable || node.isSelected) {
                             if (high && ScreenClassifier.isBack(label)) back = box.centerY()
-                            if ((high || low) && ScreenClassifier.isMessagesLabel(label)) {
-                                messages = node
-                                if (low) barAround(node, screen)?.let { tabsTop = minOf(tabsTop ?: it.top, it.top) }
+                            if (low && ScreenClassifier.isMessagesLabel(label)) {
+                                barAround(node, screen)?.let { tabsTop = minOf(tabsTop ?: it.top, it.top) }
                             }
                         } else if (high && title == null) title = ScreenClassifier.title(label)
                         if (field == null && low && ScreenClassifier.isCommentBar(label)) field = Field.COMMENT
@@ -328,7 +334,7 @@ object ScreenReader {
                 app, activity, ids, selectedLabels = selected, fullScreenPager = pager != null, lite = isLite(root),
                 shape = Shape(list != null, fullPage, back != null, backOver, typing, title), field = field,
             ),
-            screen, tabsTop, searchBottom = null, storiesBottom = null, messages = messages,
+            screen, tabsTop, searchBottom = null, storiesBottom = null,
             page = (pager ?: list.takeIf { fullPage })?.let(::pageOf), topTabsBottom = topTabs, tabs = tabs,
         )
     }

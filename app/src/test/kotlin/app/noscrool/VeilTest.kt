@@ -8,11 +8,9 @@ import android.view.WindowManager
 import android.view.WindowManager.LayoutParams
 import app.noscrool.core.BlockReason
 import app.noscrool.core.Decision
-import app.noscrool.core.TargetApp
 import app.noscrool.guard.GuardService
 import app.noscrool.guard.Veil
 import app.noscrool.guard.VeilActions
-import app.noscrool.guard.VeilInfo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
@@ -35,15 +33,12 @@ class VeilTest {
     private val windows = Shadow.extract<ShadowWindowManagerImpl>(service.getSystemService(WindowManager::class.java))
     private val veil = Veil(service, object : VeilActions {
         override fun acceptGate() = Unit
-        override fun goToMessages() = Unit
-        override fun goBack() = Unit
         override fun leave() = Unit
         override fun askPause() = Unit
         override fun turnOff() = Unit
     })
     private val above = Rect(0, 0, 1179, 2300)
     private val end = Decision.Blocked(BlockReason.SCROLLS, 0, false)
-    private val info = VeilInfo(TargetApp.INSTAGRAM, 60, 60, 19, 30, 2)
 
     private val frame: View get() = windows.views.single()
     private val layout get() = frame.layoutParams as LayoutParams
@@ -74,14 +69,14 @@ class VeilTest {
     @Test
     fun `le doigt est arrete avant que l'image soit dessinee`() {
         veil.open(above)
-        veil.show(end, info, above)
+        veil.show(end, false, above)
         assertFalse(passes)
         assertEquals("dessiner prend du temps", 0, sheets)
         later(0)
         assertEquals(1, sheets)
         veil.open(above)
         later(1_000)
-        veil.show(end, info, above)
+        veil.show(end, false, above)
         veil.open(above)
         later(1_000)
         assertEquals("parti avant d'être dessiné", 0, sheets)
@@ -89,7 +84,7 @@ class VeilTest {
 
     @Test
     fun `ouvrir libere le doigt avant que l'image soit partie`() {
-        veil.show(end, info, above)
+        veil.show(end, false, above)
         later(1_000)
         assertTrue(veil.isVisible && !passes)
         veil.open(above)
@@ -103,15 +98,29 @@ class VeilTest {
 
     @Test
     fun `revenir pendant qu'elle s'efface reprend la meme image`() {
-        veil.show(end, info, above)
+        veil.show(end, false, above)
         later(1_000)
         val sheet = (frame as ViewGroup).getChildAt(0)
         veil.open(above)
-        veil.show(end, info, above)
+        veil.show(end, false, above)
         later(1_000)
         assertSame(sheet, (frame as ViewGroup).getChildAt(0))
         assertEquals(1f, sheet.alpha)
         assertTrue(veil.stops)
+    }
+
+    @Test
+    fun `le logo des videos arrive et part d'un coup, sans se redessiner quand la raison arrive`() {
+        veil.cover(above)
+        later(0)
+        assertFalse(passes)
+        val logo = (frame as ViewGroup).getChildAt(0)
+        assertEquals(1f, logo.alpha)
+        veil.show(end, true, above)
+        later(0)
+        assertSame(logo, (frame as ViewGroup).getChildAt(0))
+        veil.open(above)
+        assertEquals("rien à effacer en douceur", 0, sheets)
     }
 
     @Test
@@ -127,7 +136,7 @@ class VeilTest {
 
     @Test
     fun `quitter l'appli ne laisse aucune fenetre`() {
-        veil.show(end, info, above)
+        veil.show(end, false, above)
         later(1_000)
         veil.close()
         assertTrue(passes)

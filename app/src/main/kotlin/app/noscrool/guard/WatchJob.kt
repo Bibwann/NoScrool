@@ -54,7 +54,7 @@ class WatchJob : JobService() {
                 Notification.Builder(context, CHANNEL)
                     .setSmallIcon(R.drawable.ic_status)
                     .setContentTitle(if (chosen) "On rallume Scrouleau ?" else "Scrouleau est éteint")
-                    .setContentText(if (chosen) "Tu l’as éteint. Touche pour le rallumer." else "Le scroll n’est plus bloqué. Touche pour le rallumer.")
+                    .setContentText("Touche pour rallumer.")
                     .setContentIntent(
                         PendingIntent.getActivity(
                             context, 0, Intent(context, MainActivity::class.java),

@@ -52,8 +52,8 @@ fun Activity.todayPage(engine: Engine): Sheet = Sheet(this).apply {
     val missing = rights().filter { it.isNeeded && !it.isGiven }
     if (on && missing.isNotEmpty()) {
         add(heading(plural(missing.size, "droit manquant", "droits manquants"), R.drawable.st_cle), top = 22)
-        add(text("${missing.joinToString(", ") { it.name.lowercase() }.replaceFirstChar { it.uppercase() }}. Sans ça, le blocage peut s'éteindre ou mal compter.", 17f), top = 6)
-        add(button("Vérifier les droits", false) { (context as? MainActivity)?.openSettings() }, top = 14)
+        add(text(missing.joinToString(" · ") { it.name }, 17f), top = 6)
+        add(button("Vérifier", false) { (context as? MainActivity)?.openSettings() }, top = 14)
         perforation()
     }
 
@@ -67,12 +67,12 @@ fun Activity.todayPage(engine: Engine): Sheet = Sheet(this).apply {
         add(line(app.label, "${plural(use.scrolls, "scroll")}, ${minutes(use.millis)} min"), top = if (i == 0) 8 else 12)
         add(Bar(context, ratio(use.scrolls, engine.guard.settings.scrollsPerDay)), top = 6, height = dp(10))
     }
-    add(line("Vidéos envoyées par tes potes", "${today.friendVideos}"), top = 18)
-    add(line("Fois où tu as renoncé", "${today.gatesDeclined}"), top = 8)
+    add(line("Vidéos de potes", "${today.friendVideos}"), top = 18)
+    add(line("Renoncé", "${today.gatesDeclined}"), top = 8)
     if (Usage.isAllowed(context)) {
-        add(line("Temps total, messages compris", "${minutes(engine.totalToday(context, now))} min"), top = 8)
+        add(line("Temps total", "${minutes(engine.totalToday(context, now))} min"), top = 8)
         val unguarded = today.unguardedMillis + if (GuardService.running == null) engine.unguardedSince(context, now) else 0
-        if (minutes(unguarded) > 0) add(line("Pendant que c'était éteint", "${minutes(unguarded)} min", Voice.STRONG), top = 8)
+        if (minutes(unguarded) > 0) add(line("Éteint", "${minutes(unguarded)} min", Voice.STRONG), top = 8)
     }
     perforation()
 
@@ -97,64 +97,51 @@ fun Activity.todayPage(engine: Engine): Sheet = Sheet(this).apply {
 private fun Activity.newApps(sheet: Sheet, engine: Engine, news: List<TargetApp>) = with(sheet) {
     val here = installedApps().filter { it in news }
     val others = news.size - here.size
-    add(title("Et les autres applis ?", 30f), top = if (GuardService.running == null) 22 else 0)
+    add(title("Les autres aussi ?", 30f), top = if (GuardService.running == null) 22 else 0)
     add(
         text(
-            "Scrouleau sait maintenant limiter " + (if (here.isEmpty()) news.names() else here.names()) +
-                (if (here.isEmpty() || others == 0) "." else ". ${plural(others, "autre suivra", "autres suivront")} si tu les installes, et sur leurs sites."),
+            (if (here.isEmpty()) news.names() else here.names()) +
+                (if (here.isEmpty() || others == 0) "" else " (+ $others)") + ".",
             17f,
         ),
         top = 8,
     )
-    add(text("Il regardera quel écran y est ouvert, comme pour Instagram. Tes messages restent libres, et rien ne quitte ton téléphone.", 17f), top = 6)
+    add(text("Il verra leurs écrans et leurs sites. Tes messages restent libres, rien ne quitte ton téléphone.", 17f), top = 6)
     fun answer(yes: Boolean) {
         engine.answerNewApps(yes)
         (context as? MainActivity)?.render()
     }
     add(button("Les limiter aussi", true) { answer(true) }, top = 16)
     add(button("Non merci", false) { answer(false) }, top = 10)
-    add(text("Tu peux choisir appli par appli dans Réglages.", 16f, R.color.muted), top = 10)
 }
 
 /** L'accord d'avant ne parlait pas des onglets touchés : sans un oui, on fait comme avant. */
 private fun Activity.seeTaps(sheet: Sheet, engine: Engine) = with(sheet) {
     add(title("Fermer plus vite ?", 30f), top = if (GuardService.running == null) 22 else 0)
     add(
-        text(
-            "S'il voit quel onglet tu touches, Scrouleau ferme les Reels avant même qu'ils s'affichent, et s'efface dès que tu vas à tes messages.",
-            17f,
-        ),
+        text("Scrouleau verra l'onglet que tu touches, dans les applis limitées. Rien n'est gardé ni envoyé.", 17f),
         top = 8,
     )
-    add(text("Seulement dans les applis que tu limites. Il n'en garde rien, et rien ne quitte ton téléphone.", 17f), top = 6)
     fun answer(yes: Boolean) {
         engine.store.taps = if (yes) 1 else 2
         (context as? MainActivity)?.render()
     }
     add(button("D'accord", true) { answer(true) }, top = 16)
     add(button("Non merci", false) { answer(false) }, top = 10)
-    add(text("Tu peux changer d'avis dans Réglages.", 16f, R.color.muted), top = 10)
 }
 
 /** Coché dans les réglages mais pas en marche. Juste après un démarrage, Android met quelques secondes. */
 private fun Activity.crashed(sheet: Sheet) = with(sheet) {
     add(title("Le blocage ne répond pas", 30f))
-    add(text("Il redémarre tout seul après une mise à jour. Si ce message reste, décoche puis recoche Scrouleau dans Accessibilité.", 17f), top = 8)
-    add(button("Ouvrir Accessibilité", true) { openAccessibility() }, top = 16)
+    add(text("Dans Accessibilité, décoche puis recoche Scrouleau.", 17f), top = 8)
+    add(button("Accessibilité", true) { openAccessibility() }, top = 16)
 }
 
 private fun Activity.setup(sheet: Sheet) = with(sheet) {
     add(title("Le blocage est éteint", 30f))
-    add(text("Dans Accessibilité, ouvre Scrouleau (parfois rangé dans « Applis installées ») et active-le.", 17f), top = 8)
-    add(button("Ouvrir Accessibilité", true) { openAccessibility() }, top = 16)
-    add(
-        text(
-            "Android refuse l'accès ? Dans les infos de l'appli, touche les trois points en haut à droite, " +
-                "puis « Autoriser les paramètres restreints », et réessaie.",
-            16f, R.color.muted,
-        ),
-        top = 16,
-    )
+    add(text("Active Scrouleau (parfois dans « Applis installées »).", 17f), top = 8)
+    add(button("Activer", true) { openAccessibility() }, top = 16)
+    add(text("Refusé ? Infos de l'appli → ⋮ → Autoriser les paramètres restreints.", 16f, R.color.muted), top = 16)
     add(
         link("Infos de l'appli") {
             startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
@@ -162,14 +149,11 @@ private fun Activity.setup(sheet: Sheet) = with(sheet) {
         width = WRAP_CONTENT,
     )
     val s = Engine.get(context).guard.settings
-    add(title("Ce qui va changer"), top = 24)
-    add(text("Un scroll, c'est passer à la vidéo suivante, ou un coup de pouce dans un fil.", 17f), top = 6)
-    add(text("${s.scrollsPerDay} scrolls et ${s.minutesPerDay} min par jour. Après ${s.sessionMinutes} min d'affilée, ${s.breakMinutes} min de coupure.", 17f), top = 6)
-    if (s.nightEnabled) add(text("Pas de scroll la nuit, de ${clock(s.nightStart)} à ${clock(s.nightEnd)}.", 17f), top = 6)
-    add(text("Tes messages et les vidéos de tes potes passent toujours.", 17f), top = 6)
+    add(text("${s.scrollsPerDay} scrolls · ${s.minutesPerDay} min par jour", 17f, voice = Voice.STRONG), top = 24)
+    if (s.nightEnabled) add(text("Nuit ${clock(s.nightStart)} → ${clock(s.nightEnd)}", 17f), top = 6)
     add(link("Changer les limites") { (context as? MainActivity)?.openSettings() }, width = WRAP_CONTENT)
     if (s.lock) {
-        add(text("Une fois allumé, l'éteindre demandera un effort. C'est fait exprès, et ça se règle dans Réglages.", 16f, R.color.muted), top = 4)
+        add(text("L'éteindre demandera un effort. Ça se règle.", 16f, R.color.muted), top = 4)
     }
 }
 
@@ -179,19 +163,18 @@ private fun Sheet.remaining(engine: Engine, today: DayStats, top: Int) {
     val minutesLeft = (s.minutesPerDay - (today.quotaMillis / 60_000).toInt()).coerceAtLeast(0)
     add(Counter(context, left, from = s.scrollsPerDay), top = top)
     add(context.title(if (left < 2) "scroll restant" else "scrolls restants", 30f), top = 2)
-    add(context.text("sur ${s.scrollsPerDay} aujourd'hui, et encore $minutesLeft min", 17f), top = 6)
+    add(context.text("sur ${s.scrollsPerDay} · $minutesLeft min", 17f), top = 6)
     add(Leaves(context, ratio(left, s.scrollsPerDay)), top = 14, height = context.dp(24))
-    if (s.nightEnabled) add(context.text("Nuit fermée de ${clock(s.nightStart)} à ${clock(s.nightEnd)}", 17f), top = 12)
+    if (s.nightEnabled) add(context.text("Nuit ${clock(s.nightStart)} → ${clock(s.nightEnd)}", 17f), top = 12)
 }
 
 private fun LinearLayout.pauseBlock(engine: Engine, now: Long) {
     val guard = engine.guard
     if (guard.isPaused(now)) {
         val until = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(guard.pause!!.until))
-        add(context.heading("En pause jusqu'à $until", R.drawable.st_tasse))
-        add(context.text("Ça reprend aussi tout seul si tu quittes les applis plus de 2 minutes.", 17f), top = 6)
+        add(context.heading("En pause → $until", R.drawable.st_tasse))
         add(
-            context.button("Reprendre le blocage", true) {
+            context.button("Reprendre", true) {
                 guard.stopPause()
                 engine.save()
                 (context as? MainActivity)?.render()
@@ -200,13 +183,13 @@ private fun LinearLayout.pauseBlock(engine: Engine, now: Long) {
         )
     } else {
         val left = guard.pauseOffer(now).left
-        val button = context.button("Mettre en pause", false) { context.startActivity(Intent(context, PauseActivity::class.java)) }
+        val button = context.button("Commencer", false) { context.startActivity(Intent(context, PauseActivity::class.java)) }
         button.setEnabledLook(left > 0)
-        add(context.heading("Besoin d'une pause ?", R.drawable.st_tasse))
+        add(context.heading("Pause", R.drawable.st_tasse))
         add(button, top = 12)
         add(
             context.text(
-                if (left > 0) "${plural(left, "pause restante", "pauses restantes")} aujourd'hui" else "Plus de pause aujourd'hui",
+                if (left > 0) plural(left, "restante") else "Plus aujourd'hui",
                 16f,
             ),
             top = 10,

@@ -31,7 +31,7 @@ class OffActivity : Activity() {
     private val store get() = engine.store
     private val handler = Handler(Looper.getMainLooper())
     private val loosens by lazy { intent.getBooleanExtra(LOOSEN, false) }
-    private val stay get() = if (loosens) "Laisser comme avant" else "Laisser Scrouleau allumé"
+    private val stay get() = if (loosens) "Laisser comme avant" else "Laisser allumé"
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -52,7 +52,7 @@ class OffActivity : Activity() {
         val meters = (METERS + EXTRA_METERS * times).coerceAtMost(MAX_METERS)
         val left = text("", 18f, R.color.on_wall)
         fun say(n: Int) {
-            left.text = unbroken("Encore ${plural(n, "mètre")}. Si tu lâches, le chat rembobine.")
+            left.text = unbroken("Encore ${plural(n, "mètre")}")
         }
         say(meters)
         val roll = PullRoll(this, meters) { n ->
@@ -63,7 +63,7 @@ class OffActivity : Activity() {
             add(title("Déroule tout", 42f, R.color.on_wall))
             add(left, top = 8)
             add(button(stay, true, wall = true) { finish() }, top = 20)
-            val other = link("Je ne peux pas dérouler", wall = true) { waitInstead() }
+            val other = link("Je ne peux pas", wall = true) { waitInstead() }
             add(other, top = 4, width = WRAP_CONTENT).center()
         }
         setContentView(
@@ -81,9 +81,8 @@ class OffActivity : Activity() {
         show(
             R.drawable.cat_sleep,
             words().apply {
-                add(title("Alors attends", 42f, R.color.on_wall))
+                add(title("Attends", 42f, R.color.on_wall))
                 add(count, top = 12)
-                add(text("Garde cet écran ouvert jusqu'à zéro.", 18f, R.color.on_wall), top = 12)
                 add(button(stay, true, wall = true) { finish() }, top = 20)
             },
         )
@@ -100,7 +99,7 @@ class OffActivity : Activity() {
         engine.draft?.let {
             engine.request(it)
             store.loosenCount += 1
-            Toast.makeText(this, "C'est noté. Ça s'appliquera demain à 4 h.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Noté. Demain à 4 h.", Toast.LENGTH_LONG).show()
         }
         finish()
     }
@@ -131,7 +130,7 @@ class OffActivity : Activity() {
                 add(text("« $SENTENCE »", 18f, R.color.on_wall), top = 8)
                 add(field, top = 16)
                 add(off, top = 10)
-                add(button("Laisser Scrouleau allumé", true, wall = true) { finish() }, top = 10)
+                add(button("Laisser allumé", true, wall = true) { finish() }, top = 10)
             },
         )
     }
@@ -145,10 +144,7 @@ class OffActivity : Activity() {
             R.drawable.cat_back,
             words().apply {
                 add(title("C'est éteint", 42f, R.color.on_wall))
-                add(
-                    text("Le scroll est libre, et tu peux désinstaller l'appli normalement. Demain, je te proposerai de rallumer.", 18f, R.color.on_wall),
-                    top = 8,
-                )
+                add(text("Rappel demain.", 18f, R.color.on_wall), top = 8)
                 add(button("Fermer", true, wall = true) { finish() }, top = 20)
                 val remove = link("Désinstaller", wall = true) {
                     startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:$packageName")))

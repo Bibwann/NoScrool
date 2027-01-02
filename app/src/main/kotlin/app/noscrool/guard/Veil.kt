@@ -2,9 +2,9 @@ package app.noscrool.guard
 
 import android.accessibilityservice.AccessibilityService
 import android.content.Context
-import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.graphics.Rect
+import android.os.Build
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
@@ -19,12 +19,11 @@ import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.LinearInterpolator
 import android.widget.FrameLayout
-import android.widget.LinearLayout
 import app.noscrool.BuildConfig
 import app.noscrool.R
-import app.noscrool.core.BlockReason
 import app.noscrool.core.Decision
-import app.noscrool.core.TargetApp
+import app.noscrool.ui.Countdown
+import app.noscrool.ui.HiddenReel
 import app.noscrool.ui.add
 import app.noscrool.ui.button
 import app.noscrool.ui.center
@@ -32,34 +31,18 @@ import app.noscrool.ui.column
 import app.noscrool.ui.dp
 import app.noscrool.ui.link
 import app.noscrool.ui.moves
-import app.noscrool.ui.plural
 import app.noscrool.ui.poster
-import app.noscrool.ui.setEnabledLook
-import app.noscrool.ui.text
 import app.noscrool.ui.title
-import app.noscrool.ui.unbroken
-import java.text.DateFormat
-import java.util.Date
 
 interface VeilActions {
     fun acceptGate()
-    fun goToMessages()
-    fun goBack()
     fun leave()
     fun askPause()
     fun turnOff()
 }
 
-data class VeilInfo(
-    val app: TargetApp,
-    val scrolls: Int,
-    val scrollsMax: Int,
-    val minutes: Int,
-    val minutesMax: Int,
-    val pausesLeft: Int,
-    /** On sait mener à ses messages depuis l'écran de blocage. */
-    val inbox: Boolean = true,
-) {
+/** Ce qu'il reste aujourd'hui, pour le petit rouleau. */
+data class VeilInfo(val scrolls: Int, val scrollsMax: Int, val minutes: Int, val minutesMax: Int) {
     val scrollsLeft get() = (scrollsMax - scrolls).coerceAtLeast(0)
     val minutesLeft get() = (minutesMax - minutes).coerceAtLeast(0)
 }
@@ -101,20 +84,32 @@ class Veil(private val service: AccessibilityService, private val actions: VeilA
 
     val isVisible: Boolean get() = shown != null
 
-    /** @param next tu viens de swiper : l'écran arrive d'en bas, à la place de la vidéo suivante */
-    fun show(decision: Decision, info: VeilInfo, place: Rect, next: Boolean = false) =
-        show(decision, place, next) { content(service, decision, info, actions, handler) }
+    /** Ce qui est affiché ne bouge pas : ça arrive et ça part d'un coup. */
+    private var instant = false
+
+    /**
+     * @param video c'est un lecteur de vidéos : ça arrive et ça part d'un coup
+     * @param next tu viens de swiper : l'écran arrive d'en bas, à la place de la vidéo suivante
+     */
+    fun show(decision: Decision, video: Boolean, place: Rect, next: Boolean = false) {
+        // Tous les blocages se ressemblent : le logo ne se redessine pas quand la raison change.
+        val what: Any = if (decision is Decision.Gate) decision else HIDDEN
+        show(what, place, next, video) { content(service, decision, actions, handler) }
+    }
+
+    /** Tu touches l'onglet des vidéos, et elles sont fermées : le logo les attend. */
+    fun cover(place: Rect) = show(HIDDEN, place, plain = true) { hidden(service) }
 
     fun showOffSwitch(place: Rect) = show(OFF_SWITCH, place) { offSwitch(service, actions) }
 
-    private fun show(what: Any, place: Rect, next: Boolean = false, make: () -> View) {
+    private fun show(what: Any, place: Rect, next: Boolean = false, plain: Boolean = false, make: () -> View) {
         setWindow(place, stops = true)
         if (shown == what) return
         val arrives = shown == null
         shown = what
         // Il s'effaçait à peine : il revient, sans repartir de zéro.
         sheet?.takeIf { drawn == what }?.let {
-            if (what is Decision) silence()
+            if (what != OFF_SWITCH) silence()
             return it.settle()
         }
         // Le doigt n'est arrêté qu'à la prochaine image. Dessiner tout de suite la retarderait : ça attend son tour.
@@ -125,9 +120,10 @@ class Veil(private val service: AccessibilityService, private val actions: VeilA
             val new = make()
             sheet = new
             drawn = what
+            instant = plain
             frame?.addView(new, MATCH_PARENT, MATCH_PARENT)
-            if (arrives && moves()) new.enter(next, place.height())
-            if (what is Decision) silence() else unsilence()
+            if (arrives && !plain && moves()) new.enter(next, place.height())
+            if (what != OFF_SWITCH) silence() else unsilence()
         }.also(handler::post)
     }
 
@@ -215,7 +211,7 @@ class Veil(private val service: AccessibilityService, private val actions: VeilA
         drawing = null
         unsilence()
         val old = sheet ?: return
-        if (!moves()) return gone()
+        if (instant || !moves()) return gone()
         old.animate().alpha(0f).setDuration(FADE_MS).setInterpolator(LinearInterpolator()).withLayer().withEndAction(::gone).start()
     }
 
@@ -268,6 +264,8 @@ class Veil(private val service: AccessibilityService, private val actions: VeilA
     ).apply {
         gravity = Gravity.TOP or Gravity.START
         layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        // Sans quoi Android fait glisser la fenêtre à chaque fois qu'on la déplace.
+        if (Build.VERSION.SDK_INT >= 34) setCanPlayMoveAnimation(false)
         title = "Scrouleau"
     }
 
@@ -278,6 +276,7 @@ class Veil(private val service: AccessibilityService, private val actions: VeilA
 
     companion object {
         private const val OFF_SWITCH = "off"
+        private const val HIDDEN = "cache"
         private const val NOT_TOUCHABLE = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
         private const val FADE_MS = 130L
         private const val SLIDE_MS = 230L
@@ -285,95 +284,29 @@ class Veil(private val service: AccessibilityService, private val actions: VeilA
         /** Par-dessus la page d'Android qui éteint ou désinstalle l'appli. */
         fun offSwitch(c: Context, actions: VeilActions): View {
             val words = c.column(24)
-            words.say("Tu veux éteindre Scrouleau ?", "Tu as demandé que ce soit pénible. Une pause suffit souvent, et elle s'arrête toute seule.")
-            words.add(c.button("Laisser Scrouleau allumé", true, wall = true) { actions.leave() }, top = 22)
-            words.add(c.button("Faire une pause", false, wall = true) { actions.askPause() }, top = 10)
+            words.add(c.title("Éteindre ?", 42f, R.color.on_wall))
+            words.add(c.button("Laisser allumé", true, wall = true) { actions.leave() }, top = 22)
+            words.add(c.button("Pause", false, wall = true) { actions.askPause() }, top = 10)
             words.add(c.link("L'éteindre quand même", wall = true) { actions.turnOff() }, top = 4, width = WRAP_CONTENT).center()
             return c.poster(R.drawable.cat_back, words).apply { isClickable = true }
         }
 
-        /** Séparé de la fenêtre pour pouvoir le tester et le photographier. */
-        fun content(service: Context, decision: Decision, info: VeilInfo, actions: VeilActions, handler: Handler): View {
-            val night = decision is Decision.Blocked && decision.reason == BlockReason.NIGHT
-            val c = if (night) dark(service) else service
-            val words = c.column(24)
-            val picture = when (decision) {
-                is Decision.Gate -> gate(c, words, decision, info, actions, handler)
-                is Decision.Blocked -> blocked(c, words, decision, info, actions)
-                else -> R.drawable.cat_end
-            }
-            return c.poster(picture, words).apply { isClickable = true }
-        }
+        /** Partout pareil : le logo, et les secondes quand il faut attendre. Sans un mot. */
+        fun content(c: Context, decision: Decision, actions: VeilActions, handler: Handler): View =
+            hidden(c, (decision as? Decision.Gate)?.let { Countdown(c, it.seconds, handler, actions::acceptGate) })
 
-        /** La nuit, toujours la version sombre, même si le téléphone est en clair. */
-        private fun dark(c: Context): Context = c.createConfigurationContext(
-            Configuration(c.resources.configuration).apply {
-                uiMode = uiMode and Configuration.UI_MODE_NIGHT_MASK.inv() or Configuration.UI_MODE_NIGHT_YES
-            },
-        )
-
-        private fun gate(
-            c: Context, words: LinearLayout, d: Decision.Gate, info: VeilInfo, actions: VeilActions, handler: Handler,
-        ): Int {
-            val left = "Il te reste ${plural(info.scrollsLeft, "scroll")} et ${info.minutesLeft} min aujourd'hui."
-            words.say(
-                if (d.afterFriend) info.app.gift() else "Tu veux scroller ?",
-                if (d.afterFriend) "La suite, c'est du scroll. $left" else left,
-            )
-            words.add(
-                if (d.afterFriend) c.button("Retour à la conversation", true, wall = true) { actions.goBack() }
-                else c.button("Non merci, je sors", true, wall = true) { actions.leave() },
-                top = 22,
-            )
-            val go = words.add(c.button("", false, wall = true) { actions.acceptGate() }, top = 10)
-            if (!d.afterFriend && !info.app.isMostlyFree && info.inbox) {
-                words.add(c.link("Aller à mes messages", wall = true) { actions.goToMessages() }, top = 4, width = WRAP_CONTENT).center()
-            }
-
-            fun tick(seconds: Int) {
-                // Un lecteur d'écran annonce la fin de l'attente, pas chaque seconde.
-                if (seconds == 0) go.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-                go.text = unbroken(if (seconds > 0) "Scroller (attends $seconds s)" else "Scroller")
-                go.setEnabledLook(seconds == 0, dim = 0.75f)
-                if (seconds > 0) handler.postDelayed({ tick(seconds - 1) }, 1_000)
-            }
-            tick(d.seconds)
-            return if (d.afterFriend) R.drawable.cat_gift else R.drawable.cat_pull
-        }
-
-        private fun blocked(c: Context, words: LinearLayout, d: Decision.Blocked, info: VeilInfo, actions: VeilActions): Int {
-            val at = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(d.until))
-            val (picture, title, detail) = when (d.reason) {
-                BlockReason.SCROLLS -> Triple(R.drawable.cat_end, "Fin du rouleau", "Tu as fait tes ${info.scrollsMax} scrolls du jour. Ça repart à $at.")
-                BlockReason.MINUTES -> Triple(R.drawable.cat_end, "Fin du rouleau", "Tu as passé tes ${info.minutesMax} min du jour. Ça repart à $at.")
-                BlockReason.NIGHT -> Triple(R.drawable.cat_sleep, "Fermé pour la\u00A0nuit", "Le scroll rouvre à $at. Tes messages restent ouverts.")
-                BlockReason.BREAK -> Triple(R.drawable.cat_back, "Fais une coupure", "Tu scrolles depuis un moment. Tu pourras reprendre à $at.")
-            }
-            if (d.afterFriend) words.say(info.app.gift(), "La suite, c'est du scroll. $detail") else words.say(title, detail)
-            val stays = d.afterFriend || info.app.isMostlyFree || info.inbox
-            if (stays) words.add(
-                when {
-                    d.afterFriend -> c.button("Retour à la conversation", true, wall = true) { actions.goBack() }
-                    info.app.isMostlyFree -> c.button("Retour à ${info.app.label}", true, wall = true) { actions.goBack() }
-                    else -> c.button("Aller à mes messages", true, wall = true) { actions.goToMessages() }
-                },
-                top = 22,
-            )
-            words.add(c.button("Quitter ${info.app.label}", !stays, wall = true) { actions.leave() }, top = if (stays) 10 else 22)
-            if (info.pausesLeft > 0) {
-                words.add(
-                    c.link("Demander une pause (${plural(info.pausesLeft, "restante")})", wall = true) { actions.askPause() },
-                    top = 4, width = WRAP_CONTENT,
-                ).center()
-            }
-            return if (d.afterFriend) R.drawable.cat_gift else picture
-        }
-
-        private fun TargetApp.gift() = if (isVideo) "C'était la vidéo de ton pote" else "C'était le post de ton pote"
-
-        private fun LinearLayout.say(title: String, detail: String) {
-            add(context.title(title, 42f, R.color.on_wall))
-            add(context.text(detail, 18f, R.color.on_wall), top = 10)
+        /**
+         * Le logo à la place de ce qui est fermé, sans un mot.
+         * @param timer l'attente avant de scroller, posée en bas
+         */
+        fun hidden(c: Context, timer: View? = null): View = FrameLayout(c).apply {
+            background = HiddenReel(c)
+            isClickable = true
+            contentDescription = "Caché par Scrouleau"
+            if (timer == null) return@apply
+            val low = FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+            low.bottomMargin = c.dp(56)
+            addView(timer, low)
         }
     }
 }

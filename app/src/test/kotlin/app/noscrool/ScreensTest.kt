@@ -22,7 +22,6 @@ import app.noscrool.core.TargetApp
 import app.noscrool.guard.GuardService
 import app.noscrool.guard.Veil
 import app.noscrool.guard.VeilActions
-import app.noscrool.guard.VeilInfo
 import app.noscrool.ui.children
 import app.noscrool.ui.healthPage
 import app.noscrool.ui.AgreeActivity
@@ -63,8 +62,6 @@ class ScreensTest {
     private val calls = mutableListOf<String>()
     private val actions = object : VeilActions {
         override fun acceptGate() { calls += "accept" }
-        override fun goToMessages() { calls += "messages" }
-        override fun goBack() { calls += "back" }
         override fun leave() { calls += "leave" }
         override fun askPause() { calls += "pause" }
         override fun turnOff() { calls += "off" }
@@ -113,20 +110,6 @@ class ScreensTest {
         activity.todayPage(e).find("Non merci").performClick()
         assertEquals(2, e.store.taps)
         assertFalse(texts(shot("onglets-non", activity.todayPage(e))).any { it.text.startsWith("Fermer plus vite") })
-    }
-
-    @Test
-    fun `chaque appli a une sortie qui lui va`() {
-        val until = LocalDate.now().plusDays(1).atTime(7, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        fun words(app: TargetApp, inbox: Boolean, d: Decision) = texts(
-            shot("bloque-${app.name.lowercase()}", Veil.content(activity, d, VeilInfo(app, 60, 60, 19, 30, 2, inbox), actions, Handler(Looper.getMainLooper())), 2100),
-        ).map { it.text.toString() }
-        val end = Decision.Blocked(BlockReason.SCROLLS, until, false)
-        assertTrue("Retour à Snapchat" in words(TargetApp.SNAPCHAT, true, end))
-        assertTrue("Aller à mes messages" in words(TargetApp.X, true, end))
-        val pins = words(TargetApp.PINTEREST, false, end)
-        assertTrue("Quitter Pinterest" in pins && "Aller à mes messages" !in pins)
-        assertTrue(words(TargetApp.REDDIT, true, Decision.Gate(8, true)).any { it.startsWith("C’était le post") })
     }
 
     /** Le moteur est partagé par toute l'appli, donc aussi d'un test à l'autre. */
@@ -200,31 +183,30 @@ class ScreensTest {
     @Config(qualifiers = "+night")
     fun pagesSombre() = pages("-sombre")
 
-    private fun veil(name: String, d: Decision, scrolls: Int = 60): View =
-        shot(name, Veil.content(activity, d, VeilInfo(TargetApp.INSTAGRAM, scrolls, 60, 19, 30, 2), actions, Handler(Looper.getMainLooper())), 2100)
+    private fun veil(name: String, d: Decision): View =
+        shot(name, Veil.content(activity, d, actions, Handler(Looper.getMainLooper())), 2100)
 
     @Test
     fun `l'attente se debloque apres le compte a rebours`() {
-        val v = veil("attente", Decision.Gate(8, false), scrolls = 21)
-        val go = v.find("Scroller (")
-        go.performClick()
+        val v = veil("attente", Decision.Gate(8, false))
+        assertTrue("des secondes, pas de phrases", texts(v).isEmpty())
+        val timer = (v as ViewGroup).getChildAt(0)
+        assertEquals("Attends 8 secondes", timer.contentDescription)
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(7))
-        assertFalse(go.isEnabled)
+        assertFalse(timer.isEnabled)
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
-        assertTrue(go.isEnabled)
-        go.performClick()
-        v.find("Non merci").performClick()
-        assertTrue(calls.contains("accept") && calls.last() == "leave")
+        assertTrue(timer.isEnabled)
+        timer.performClick()
+        assertEquals(listOf("accept"), calls)
+        shot("attente-prete", v, 2100)
     }
 
     @Test
-    fun `le blocage mene aux messages`() {
-        // Demain 7 h : ces images servent aussi à la fiche du Play Store.
-        val until = LocalDate.now().plusDays(1).atTime(7, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        veil("bloque", Decision.Blocked(BlockReason.SCROLLS, until, false)).find("Aller à mes messages").performClick()
-        veil("nuit", Decision.Blocked(BlockReason.NIGHT, until, false))
-        veil("bloque-pote", Decision.Blocked(BlockReason.SCROLLS, until, true)).find("Retour à la conversation").performClick()
-        assertEquals(listOf("messages", "back"), calls)
+    fun `ferme, le logo seul, sans un mot`() {
+        BlockReason.entries.forEach { reason ->
+            assertTrue(texts(veil("logo", Decision.Blocked(reason, 0, false))).isEmpty())
+        }
+        assertTrue(texts(veil("logo-pote", Decision.Blocked(BlockReason.SCROLLS, 0, true))).isEmpty())
     }
 
     @Test
@@ -270,11 +252,6 @@ class ScreensTest {
         noBrokenWord(shot("grand-accueil", home.todayPage(e)))
         noBrokenWord(shot("grand-reglages", home.settingsPage(e)))
         noBrokenWord(shot("grand-sante", home.healthPage(e)))
-        val until = System.currentTimeMillis()
-        val info = VeilInfo(TargetApp.INSTAGRAM, 60, 60, 19, 30, 2)
-        val hands = Handler(Looper.getMainLooper())
-        noBrokenWord(shot("grand-attente", Veil.content(home, Decision.Gate(8, false), info, actions, hands), 2100))
-        noBrokenWord(shot("grand-bloque", Veil.content(home, Decision.Blocked(BlockReason.SCROLLS, until, false), info, actions, hands), 2100))
         noBrokenWord(shot("grand-verrou", Veil.offSwitch(home, actions), 2400))
 
         val off = Robolectric.buildActivity(OffActivity::class.java).setup().get()

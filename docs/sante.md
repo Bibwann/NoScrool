@@ -6,7 +6,7 @@ Aucune autorité de santé ne fixe un nombre de scrolls ou de minutes par jour p
 | --- | --- |
 | 30 min par jour | Dose totale testée dans un essai randomisé (Hunt, 2018) |
 | 60 scrolls par jour | Un calcul, pas une étude : 30 min à environ 30 s par vidéo |
-| Attente de 8 s avec « Non merci » | Étude one sec (PNAS, 2023) pour le principe ; la durée est un choix |
+| Attente de 8 s avant de scroller | Étude one sec (PNAS, 2023) pour le principe ; la durée est un choix |
 | Coupure de 15 min après 10 min | Choix de bon sens, aucune étude ne donne ces chiffres |
 | Nuit de 22 h 30 à 7 h | Études sur l'écran au lit ; les heures sont à adapter aux tiennes |
 | 3 pauses par jour | Choix pratique, aucune étude |
@@ -30,7 +30,7 @@ Aucune autorité de santé ne fixe un nombre de scrolls ou de minutes par jour p
 
 **Limites :** Participants volontaires, qui voulaient déjà réduire.
 
-**Dans l'appli :** Écran d'attente avant de scroller, avec « Non merci » en premier : pouvoir renoncer est ce qui marche le mieux.
+**Dans l'appli :** Compte à rebours avant de scroller. On renonce en partant par les onglets ou le bouton retour, sans bouton dédié : c'est moins appuyé que dans l'étude, où pouvoir renoncer est ce qui marche le mieux.
 
 [Source](https://pmc.ncbi.nlm.nih.gov/articles/PMC9974409)
 

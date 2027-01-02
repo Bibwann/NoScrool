@@ -10,7 +10,6 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Point
 import android.graphics.Rect
-import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
@@ -250,6 +249,7 @@ class GuardService : AccessibilityService(), VeilActions {
 
     private fun foreground(new: String) {
         if (new == pkg) return
+        turnAway()
         pkg = new
         visit++
         moment++
@@ -648,6 +648,8 @@ class GuardService : AccessibilityService(), VeilActions {
     }
 
     private fun render(decision: Decision, swiped: Boolean = false) {
+        // Partir pendant l'attente, vers tes messages par exemple, c'est renoncer.
+        if (decision == Decision.Idle) turnAway()
         this.decision = decision
         atGate = decision is Decision.Gate
         paint(swiped)
@@ -661,13 +663,10 @@ class GuardService : AccessibilityService(), VeilActions {
         val today = guard.today
         val settings = guard.settings
         val info = VeilInfo(
-            app,
             scrolls = today.quotaScrolls,
             scrollsMax = settings.scrollsPerDay,
             minutes = (today.quotaMillis / 60_000).toInt(),
             minutesMax = settings.minutesPerDay,
-            pausesLeft = guard.pauseOffer(now()).left,
-            inbox = app == TargetApp.INSTAGRAM || app == TargetApp.TIKTOK || app.inbox != null || read?.messages != null,
         )
         val read = read ?: return
         val shut = decision is Decision.Gate || decision is Decision.Blocked
@@ -675,8 +674,9 @@ class GuardService : AccessibilityService(), VeilActions {
         when {
             shut && !forecast.leavesScroll(now) -> {
                 if (!veil.isVisible) seal.onShut(SystemClock.uptimeMillis())
-                veil.show(decision, info, placeOver(read), next = swiped)
+                veil.show(decision, surface == Surface.REELS, placeOver(read), next = swiped)
             }
+            forecast.isOpen(now) && forecast.to == Surface.REELS && guard.isShut(now()) -> veil.cover(placeOver(read))
             shut || forecast.goesToScroll(now) || now < heldUntil -> veil.hold(placeOver(read))
             else -> {
                 seal.onOpen()
@@ -695,6 +695,11 @@ class GuardService : AccessibilityService(), VeilActions {
         val place = Rect(read.window).above(wholeScreen().bottom)
         place.above(read.tabsTop)
         read.topTabsBottom?.let { place.top = it }
+        // En glissant d'un onglet à l'autre, on ne couvre que ce qui reste du lecteur.
+        if (surface == Surface.REELS) read.zone?.let {
+            place.left = maxOf(place.left, it.left)
+            place.right = minOf(place.right, it.right)
+        }
         // Les onglets restent libres quoi qu'il arrive : c'est par là qu'on rejoint ses messages.
         if (seal.isOn(SystemClock.uptimeMillis())) return place
         // La recherche et les stories de tes potes restent accessibles.
@@ -722,33 +727,6 @@ class GuardService : AccessibilityService(), VeilActions {
         expect(null)
     }
 
-    override fun goBack() {
-        turnAway()
-        performGlobalAction(GLOBAL_ACTION_BACK)
-        expect(null)
-    }
-
-    override fun goToMessages() {
-        turnAway()
-        expect(Surface.MESSAGES)
-        if (pkg != INSTAGRAM_LITE && read?.messages?.click() == true) return
-        // Les messages de Facebook ont leur propre appli.
-        if (app == TargetApp.FACEBOOK && packageManager.getLaunchIntentForPackage(MESSENGER)?.let(::open) == true) return
-        // Lecteur ouvert en plein écran : pas d'onglet à toucher. TikTok n'ouvre pas ses messages par une adresse.
-        val inbox = app?.inbox?.takeIf { app != TargetApp.TIKTOK || onWeb() } ?: return goBack()
-        val targets = when {
-            // Instagram Lite mélange messages et scroll : on passe par l'appli normale, sinon par le site.
-            pkg == INSTAGRAM_LITE -> listOf(INSTAGRAM, browser())
-            app == TargetApp.FACEBOOK && !onWeb() -> listOf(browser())
-            else -> listOf(pkg)
-        }
-        if (targets.filterNotNull().none { open(Intent(Intent.ACTION_VIEW, Uri.parse(inbox)).setPackage(it)) }) goBack()
-    }
-
-    private fun browser(): String? = packageManager
-        .resolveActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com")), PackageManager.MATCH_DEFAULT_ONLY)
-        ?.activityInfo?.packageName
-
     override fun askPause() {
         open(Intent(this, PauseActivity::class.java).putExtra(PauseActivity.RETURN_TO, pkg))
     }
@@ -759,12 +737,6 @@ class GuardService : AccessibilityService(), VeilActions {
 
     private fun open(intent: Intent): Boolean =
         runCatching { startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
-
-    private fun AccessibilityNodeInfo.click(): Boolean {
-        var node: AccessibilityNodeInfo? = this
-        while (node != null && !node.isClickable) node = node.parent
-        return node?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
-    }
 
     /** Les menus et boîtes de dialogue envoient le même évènement qu'une activité. */
     private fun isActivity(pkg: String, name: String?): Boolean = name != null && knownActivities.getOrPut("$pkg/$name") {
@@ -804,9 +776,6 @@ class GuardService : AccessibilityService(), VeilActions {
         private const val ASK_AGAIN_MS = 30_000L
         private val OFF_SWITCH_CHECKS = listOf(250L, 700L, 1_600L)
         private const val SYSTEM_UI = "com.android.systemui"
-        private const val INSTAGRAM = "com.instagram.android"
-        private const val INSTAGRAM_LITE = "com.instagram.lite"
-        private const val MESSENGER = "com.facebook.orca"
         private const val PAGES_TIMEOUT_MS = 100L
         private const val NEW_FRONT = AccessibilityEvent.WINDOWS_CHANGE_ACTIVE or AccessibilityEvent.WINDOWS_CHANGE_FOCUSED
         private const val QUIET = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or AccessibilityEvent.TYPE_WINDOWS_CHANGED

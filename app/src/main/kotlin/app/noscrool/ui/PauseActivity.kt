@@ -41,29 +41,28 @@ class PauseActivity : Activity() {
     private fun askReason() {
         if (!engine.guard.pauseOffer(now()).available) {
             return step(
-                R.drawable.cat_end, "Plus de pause aujourd'hui",
-                say("Tes messages et les vidéos de tes potes restent ouverts.") to 10,
+                R.drawable.cat_end, "Plus de pause",
                 button("Fermer", true, wall = true) { finish() } to 22,
             )
         }
         val reasons = PauseReason.entries.mapIndexed { i, reason ->
             button(reason.label, false, wall = true) { answer(reason) } to if (i == 0) 20 else 10
         }
-        step(R.drawable.cat_pull, "Pourquoi une pause ?", *reasons.toTypedArray(), cancel() to 4)
+        step(R.drawable.cat_pull, "Pourquoi ?", *reasons.toTypedArray(), cancel() to 4)
     }
 
     private fun answer(reason: PauseReason) = when (reason) {
         PauseReason.FRIEND -> step(
-            R.drawable.cat_gift, "Pas besoin de pause",
-            say("Ouvre la vidéo depuis la conversation : elle passe toujours, même quota épuisé et même la nuit.") to 10,
-            button(if (intent.hasExtra(RETURN_TO)) "OK, j'y vais" else "Compris", true, wall = true) { back() } to 22,
-            button("Ça ne marche pas, pause quand même", false, wall = true) { askDuration() } to 10,
+            R.drawable.cat_gift, "Pas besoin",
+            say("Depuis la conversation, elle passe toujours.") to 10,
+            button("OK", true, wall = true) { back() } to 22,
+            button("Pause quand même", false, wall = true) { askDuration() } to 10,
         )
 
         PauseReason.BORED -> step(
-            R.drawable.cat_back, "Si tu essayais autre chose ?",
-            say("${IDEAS.random()} L'envie de scroller passe souvent en quelques minutes.") to 10,
-            button("OK, je laisse tomber", true, wall = true) { finish() } to 22,
+            R.drawable.cat_back, "Autre chose ?",
+            say(IDEAS.random()) to 10,
+            button("OK", true, wall = true) { finish() } to 22,
             button("Pause quand même", false, wall = true) { askDuration() } to 10,
         )
 
@@ -76,8 +75,7 @@ class PauseActivity : Activity() {
             button("$minutes min", false, wall = true) { waitThenStart(minutes, offer.waitSeconds) } to if (i == 0) 20 else 10
         }
         step(
-            R.drawable.cat_back, "Combien de temps ?",
-            say("Le blocage reprend tout seul à la fin, ou si tu quittes les applis plus de 2 minutes.") to 10,
+            R.drawable.cat_back, "Combien ?",
             *choices.toTypedArray(),
             cancel() to 4,
         )
@@ -86,9 +84,8 @@ class PauseActivity : Activity() {
     private fun waitThenStart(minutes: Int, seconds: Int) {
         val count = Counter(this, seconds).apply { setTextColor(getColor(R.color.on_wall)) }
         step(
-            R.drawable.cat_sleep, "Respire un coup",
+            R.drawable.cat_sleep, "Respire",
             count to 12,
-            say("La pause de $minutes min commence juste après. Chaque pause du jour fait attendre plus longtemps.") to 12,
             button("Finalement non", true, wall = true) { finish() } to 22,
         )
         fun tick(left: Int) {
@@ -114,11 +111,11 @@ class PauseActivity : Activity() {
     companion object {
         const val RETURN_TO = "returnTo"
         private val IDEAS = listOf(
-            "Fais dix pompes ou marche deux minutes.",
-            "Bois un grand verre d'eau.",
-            "Envoie un message à un pote pour de vrai.",
-            "Sors prendre l'air cinq minutes.",
-            "Mets une musique et ne fais rien d'autre.",
+            "Dix pompes.",
+            "Un grand verre d'eau.",
+            "Écris à un pote.",
+            "Cinq minutes dehors.",
+            "Une chanson, rien d'autre.",
         )
     }
 }

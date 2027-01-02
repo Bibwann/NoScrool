@@ -6,7 +6,7 @@ Le style vient des affiches de [Raymond Savignac](https://www.universalis.fr/enc
 
 ## Règles
 
-- **Une image, une phrase.** Les écrans de blocage sont des affiches : le dessin est posé sur le sol, le texte est dans le sol.
+- **Peu de mots.** Un blocage montre le logo, sans texte. Les autres écrans pleins sont des affiches : le dessin est posé sur le sol, le texte est dans le sol.
 - **Aplats seulement.** Pas de dégradé, pas d'ombre floue, pas de flou, pas d'emoji. Le volume vient d'un aplat plus foncé, d'un reflet plus clair et d'une ombre décalée sur le mur, lumière en haut à gauche.
 - **Peu de détails, mais justes.** Reflets dans les yeux, grelot, tours de papier, gaufrage. Rien qui ne se voie pas à la taille d'un pouce.
 - **Pas de cartes.** Les pages sont une seule feuille qui pend du rouleau. Des perforations séparent les sections, et elles vont d'un bord à l'autre. Une section peut être d'une autre matière (carton pour la pause, nuit pour la nuit), toujours d'un bord à l'autre.

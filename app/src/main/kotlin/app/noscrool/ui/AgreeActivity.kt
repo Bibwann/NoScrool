@@ -18,9 +18,9 @@ class AgreeActivity : Activity() {
         super.onCreate(state)
         val words = column(24).apply {
             add(title("Ce que Scrouleau regarde", 36f, R.color.on_wall))
-            add(say("Il utilise le service d'accessibilité d'Android pour voir :"), top = 10)
+            add(say("Avec l'accessibilité d'Android, il voit :"), top = 10)
             seen().forEach { add(say("•  $it"), top = 6) }
-            add(say("Ça sert à compter tes scrolls et à poser l'écran de blocage. Il garde des compteurs par jour, sur ton téléphone. Tes messages et tes écrans ne sont ni enregistrés, ni envoyés, ni partagés."), top = 12)
+            add(say("Pour compter et bloquer. Seuls des compteurs restent, sur ton téléphone. Messages et écrans ne sont ni enregistrés, ni envoyés."), top = 12)
             add(
                 button("J'accepte", true, wall = true) {
                     Engine.get(context).run {
@@ -51,9 +51,9 @@ class AgreeActivity : Activity() {
     }
 
     private fun seen() = listOfNotNull(
-        "quel écran est ouvert dans les applis à scroll, quand tu fais défiler et quel onglet tu touches : ${TargetApp.entries.names()} (toutes dans Confidentialité)",
-        "l'adresse affichée dans ton navigateur, pour y reconnaître leurs sites",
-        if (Edition.GUARDS_SETTINGS) "dans les réglages d'Android, si la page ouverte sert à éteindre Scrouleau" else null,
+        "l'écran ouvert, le défilement et l'onglet touché dans tes applis à scroll : ${TargetApp.entries.names()}",
+        "l'adresse dans ton navigateur",
+        if (Edition.GUARDS_SETTINGS) "la page des réglages qui éteint Scrouleau" else null,
     )
 
     private fun say(value: String) = text(value, 17f, R.color.on_wall)

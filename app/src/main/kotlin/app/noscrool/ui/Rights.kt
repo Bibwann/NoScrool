@@ -27,19 +27,19 @@ fun Activity.rights(): List<Right> {
     }
     return listOf(
         Right(
-            "Accessibilité", "Pour voir quel écran est ouvert et poser le blocage.",
+            "Accessibilité", "Voir l'écran et bloquer.",
             GuardService.isEnabled(this), isNeeded = true,
         ) { openAccessibility() },
         Right(
-            "Batterie sans limite", "Sinon ton téléphone peut éteindre le blocage au bout de quelques heures.",
+            "Batterie sans limite", "Sinon le téléphone coupe le blocage.",
             getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName), isNeeded = true,
         ) { go(Edition.batteryRequest(this)) },
         Right(
-            "Temps d'utilisation", "Pour vérifier ton vrai temps, et voir ce qui passe quand le blocage est éteint.",
+            "Temps d'utilisation", "Ton vrai temps.",
             Usage.isAllowed(this), isNeeded = true,
         ) { go(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.parse("package:$packageName"))) },
         Right(
-            "Notifications", "Facultatif. Pour te prévenir si le blocage s'est éteint.",
+            "Notifications", "Facultatif. Alerte si éteint.",
             Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED,
             isNeeded = false,
         ) { if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 0) },

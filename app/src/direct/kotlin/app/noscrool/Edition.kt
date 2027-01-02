@@ -41,7 +41,7 @@ object Edition {
 
     fun rights(activity: Activity): List<Right> = listOf(
         Right(
-            "Installer des applis", "Facultatif. Pour que Scrouleau se mette à jour tout seul.",
+            "Installer des applis", "Facultatif. Mises à jour auto.",
             activity.packageManager.canRequestPackageInstalls(), isNeeded = false,
         ) { askInstalls(activity) },
     )
@@ -52,12 +52,12 @@ object Edition {
     fun updates(activity: Activity): View? = activity.column().apply {
         val status = add(activity.text("Version ${BuildConfig.VERSION_NAME}. ${Updater.lastStatus(activity)}", 17f))
         if (!activity.packageManager.canRequestPackageInstalls()) {
-            add(activity.text("Autorise Scrouleau à installer des applis pour qu'il se mette à jour tout seul.", 17f), top = 6)
+            add(activity.text("Autorise l'installation pour les mises à jour auto.", 17f), top = 6)
             add(activity.button("Autoriser", true) { askInstalls(activity) }, top = 12)
             return@apply
         }
         add(
-            activity.button("Chercher une mise à jour", false) { v ->
+            activity.button("Chercher", false) { v ->
                 v.setEnabledLook(false)
                 status.text = "Recherche en cours…"
                 Updater.run(activity) { result ->

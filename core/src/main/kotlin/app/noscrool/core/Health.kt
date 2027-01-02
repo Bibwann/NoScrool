@@ -30,7 +30,7 @@ enum class Source(
         Evidence.FIELD,
         "280 personnes, 6 semaines avec un écran d'attente avant l'appli : 36 % du temps elles renonçaient, et au bout de 6 semaines elles ouvraient ces applis 57 % moins souvent.",
         "Participants volontaires, qui voulaient déjà réduire.",
-        "Écran d'attente avant de scroller, avec « Non merci » en premier : pouvoir renoncer est ce qui marche le mieux.",
+        "Compte à rebours avant de scroller. Renoncer, c'est partir par les onglets.",
         "https://pmc.ncbi.nlm.nih.gov/articles/PMC9974409",
     ),
     OFFLINE(
@@ -96,7 +96,7 @@ object HealthReport {
     fun of(days: List<DayStats>): List<Insight> {
         val week = days.takeLast(7)
         if (week.isEmpty()) {
-            return listOf(Insight(Level.INFO, "Pas encore de bilan", "Il faut une journée complète. Celle de l'installation ne compte pas."))
+            return listOf(Insight(Level.INFO, "Pas encore de bilan", "Reviens demain."))
         }
         val average = week.sumOf { it.millis } / week.size / 60_000.0
         val gap = week.sumOf { it.unguardedMillis }
@@ -113,7 +113,7 @@ object HealthReport {
 
     private fun incomplete(gap: Long) = Insight(
         Level.INFO, "Bilan incomplet",
-        "Le blocage a été éteint une partie de la semaine, et tu as passé ${(gap / 60_000.0).roundToInt()} min dans les applis pendant ce temps. Les chiffres qui suivent sont donc trop bas.",
+        "${(gap / 60_000.0).roundToInt()} min blocage éteint : les chiffres sont trop bas.",
     )
 
     private fun time(average: Double, days: Int): Insight {
@@ -122,17 +122,17 @@ object HealthReport {
         return when {
             m <= STUDY_MINUTES -> Insight(
                 Level.GOOD, "$m min $over",
-                "Tu es dans la zone des 30 min par jour où un essai a mesuré moins de solitude et de déprime.", Source.LIMIT_30,
+                "Sous les 30 min testées : moins de solitude et de déprime.", Source.LIMIT_30,
             )
 
             m <= 2 * STUDY_MINUTES -> Insight(
                 Level.WATCH, "$m min $over",
-                "Au-dessus des 30 min testées. Ce n'est pas un seuil de danger, mais réduire de ${m - STUDY_MINUTES} min te ramènerait dans la zone étudiée.", Source.LIMIT_30,
+                "${m - STUDY_MINUTES} min au-dessus des 30 testées. Pas un seuil de danger.", Source.LIMIT_30,
             )
 
             else -> Insight(
                 Level.HIGH, "$m min $over",
-                "Plus du double des 30 min testées. Baisse par paliers : une limite trop dure ne tient pas.", Source.LIMIT_30,
+                "Plus du double des 30 testées. Baisse par paliers.", Source.LIMIT_30,
             )
         }
     }
@@ -143,14 +143,14 @@ object HealthReport {
         val long = perNight.filter { it >= NIGHT_MIN_MS }
         val nights = long.size
         if (nights == 0) {
-            return if (perNight.all { it < 60_000 }) Insight(Level.GOOD, "Aucun scroll la nuit", "Rien pendant tes heures de sommeil.", Source.SLEEP)
+            return if (perNight.all { it < 60_000 }) Insight(Level.GOOD, "Aucun scroll la nuit", "Rien pendant la nuit.", Source.SLEEP)
             else Insight(Level.GOOD, "Presque rien la nuit", "Moins de 10 min à chaque fois.", Source.SLEEP)
         }
         val minutes = (long.sum() / nights / 60_000.0).roundToInt()
         return Insight(
             if (nights >= 3) Level.HIGH else Level.WATCH,
             if (nights == 1) "Scroll la nuit : 1 nuit sur ${week.size}" else "Scroll la nuit : $nights nuits sur ${week.size}",
-            "Environ $minutes min à chaque fois. L'écran au lit va souvent avec un sommeil plus court.", Source.SLEEP,
+            "$minutes min à chaque fois. Souvent lié à moins de sommeil.", Source.SLEEP,
         )
     }
 
@@ -160,9 +160,9 @@ object HealthReport {
         val previous = before.sumOf { it.millis } / before.size / 60_000.0
         val delta = (average - previous).roundToInt()
         return when {
-            delta <= -3 -> Insight(Level.GOOD, "${-delta} min de moins par jour", "Par rapport à la semaine d'avant.")
-            delta >= 3 -> Insight(Level.WATCH, "$delta min de plus par jour", "Par rapport à la semaine d'avant.")
-            else -> Insight(Level.INFO, "Stable d'une semaine à l'autre", "Presque le même temps que la semaine d'avant.")
+            delta <= -3 -> Insight(Level.GOOD, "${-delta} min de moins par jour", "Contre la semaine d'avant.")
+            delta >= 3 -> Insight(Level.WATCH, "$delta min de plus par jour", "Contre la semaine d'avant.")
+            else -> Insight(Level.INFO, "Stable d'une semaine à l'autre", "Comme la semaine d'avant.")
         }
     }
 
@@ -174,7 +174,7 @@ object HealthReport {
         return Insight(
             if (percent >= STUDY_DECLINED_PERCENT) Level.GOOD else Level.INFO,
             "Tu as renoncé $declined fois sur $shown",
-            "Soit $percent % devant l'écran d'attente. Dans l'étude, c'était $STUDY_DECLINED_PERCENT %.", Source.FRICTION,
+            "$percent % (étude : $STUDY_DECLINED_PERCENT %).", Source.FRICTION,
         )
     }
 }
