@@ -63,6 +63,11 @@ class Store(context: Context) {
         get() = prefs.getInt("appsSeen", 0)
         set(value) = prefs.edit().putInt("appsSeen", value).apply()
 
+    /** Voir quel onglet tu touches, pour fermer avant que l'écran change. 0 = pas encore demandé, 1 = oui, 2 = non. */
+    var taps: Int
+        get() = prefs.getInt("taps", 0)
+        set(value) = prefs.edit().putInt("taps", value).apply()
+
     /** Dernier signe de vie du blocage. 0 = jamais allumé. */
     var aliveAt: Long
         get() = prefs.getLong("aliveAt", 0)
@@ -133,7 +138,8 @@ class Store(context: Context) {
             .put("nightEnd", nightEnd)
             .put("pausesPerDay", pausesPerDay)
             .put("apps", JSONArray(apps.map { it.name }))
-            .put("limitFeed", limitFeed)
+            .put("limitWholeFeed", limitFeed)
+            .put("hideFeedReels", hideFeedReels)
             .put("limitExplore", limitExplore)
             .put("limitWeb", limitWeb)
             .put("counter", counter)
@@ -154,7 +160,8 @@ class Store(context: Context) {
                 apps = j.optJSONArray("apps")?.let { a ->
                     TargetApp.entries.filter { app -> (0 until a.length()).any { a.getString(it) == app.name } }.toSet()
                 } ?: d.apps,
-                limitFeed = j.optBoolean("limitFeed", d.limitFeed),
+                limitFeed = j.optBoolean("limitWholeFeed", d.limitFeed),
+                hideFeedReels = j.optBoolean("hideFeedReels", d.hideFeedReels),
                 limitExplore = j.optBoolean("limitExplore", d.limitExplore),
                 limitWeb = j.optBoolean("limitWeb", d.limitWeb),
                 counter = j.optBoolean("counter", d.counter),

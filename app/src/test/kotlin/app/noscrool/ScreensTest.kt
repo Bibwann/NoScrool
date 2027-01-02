@@ -97,6 +97,25 @@ class ScreensTest {
     }
 
     @Test
+    fun `regarder les onglets touches demande un oui`() {
+        val store = Engine.get(activity).store
+        store.agreedAt = 1
+        Settings.Secure.putString(
+            activity.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+            ComponentName(activity, GuardService::class.java).flattenToString(),
+        )
+        val e = engine()
+        e.store.appsSeen = TargetApp.entries.size
+        e.store.taps = 0
+        shot("onglets", activity.todayPage(e)).find("D’accord").performClick()
+        assertEquals(1, e.store.taps)
+        e.store.taps = 0
+        activity.todayPage(e).find("Non merci").performClick()
+        assertEquals(2, e.store.taps)
+        assertFalse(texts(shot("onglets-non", activity.todayPage(e))).any { it.text.startsWith("Fermer plus vite") })
+    }
+
+    @Test
     fun `chaque appli a une sortie qui lui va`() {
         val until = LocalDate.now().plusDays(1).atTime(7, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         fun words(app: TargetApp, inbox: Boolean, d: Decision) = texts(

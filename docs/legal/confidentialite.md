@@ -8,7 +8,7 @@ Scrouleau ne collecte aucune donnée personnelle. Il n'y a ni compte, ni publici
 
 Scrouleau utilise le service d'accessibilité d'Android, après ton accord, pour :
 
-- reconnaître l'écran ouvert dans les applis que tu as choisi de limiter et compter les défilements. Pour ça, elle lit des identifiants techniques, le nom des onglets, le titre de l'écran et l'aide du champ où l'on écrit. Une appli que tu décoches n'est plus lue
+- reconnaître l'écran ouvert dans les applis que tu as choisi de limiter et compter les défilements. Pour ça, elle lit des identifiants techniques, le nom des onglets, le titre de l'écran et l'aide du champ où l'on écrit. Dans le fil Instagram, elle regarde aussi la description des vidéos pour reconnaître les Reels et les cacher, sans la garder. Si tu l'acceptes, elle voit aussi ce que tu y touches : elle n'y cherche que le nom d'un onglet, et oublie le reste aussitôt. Une appli que tu décoches n'est plus lue
 - lire l'adresse affichée par ton navigateur, pour y reconnaître les sites de ces applis ; les autres adresses sont oubliées aussitôt
 - dans la version directe seulement, vérifier si la page ouverte dans les réglages d'Android sert à éteindre ou désinstaller Scrouleau
 

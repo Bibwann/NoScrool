@@ -16,8 +16,10 @@ data class Settings(
     val nightEnd: Int = 7 * 60,
     val pausesPerDay: Int = 3,
     val apps: Set<TargetApp> = TargetApp.entries.toSet(),
-    val limitFeed: Boolean = true,
+    val limitFeed: Boolean = false,
     val limitExplore: Boolean = true,
+    /** Fil libre, mais les Reels qui y sont glissés sont cachés. */
+    val hideFeedReels: Boolean = true,
     /** Les mêmes sites dans un navigateur. */
     val limitWeb: Boolean = true,
     /** Le petit rouleau qui dit combien il reste, pendant que tu scrolles. */
@@ -80,6 +82,7 @@ data class Settings(
             apps = apps + wanted.apps,
             limitFeed = limitFeed || wanted.limitFeed,
             limitExplore = limitExplore || wanted.limitExplore,
+            hideFeedReels = hideFeedReels || wanted.hideFeedReels,
             limitWeb = limitWeb || wanted.limitWeb,
             counter = wanted.counter,
             lock = lock || wanted.lock,

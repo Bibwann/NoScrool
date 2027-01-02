@@ -118,9 +118,14 @@ class Guard(
     fun opensClosed(now: Long): Boolean {
         val app = app ?: return false
         val first = app.opensOn ?: return false
+        return now >= friendLinkUntil && settings.watches(app, first) && isShut(now)
+    }
+
+    /** Le scroll est-il fermé en ce moment dans cette appli, où que tu sois dedans ? Ne compte rien. */
+    fun isShut(now: Long): Boolean {
+        if (app == null) return false
         roll(now)
-        if (now < friendLinkUntil || isPaused(now) || !settings.watches(app, first)) return false
-        return blockReason(now) != null || gateIsShut(now)
+        return !isPaused(now) && (blockReason(now) != null || gateIsShut(now))
     }
 
     fun onScreen(now: Long, new: Screen): Decision {

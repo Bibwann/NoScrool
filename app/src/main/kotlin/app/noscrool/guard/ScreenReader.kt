@@ -6,6 +6,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import app.noscrool.core.Field
 import app.noscrool.core.Kind
+import app.noscrool.core.Screen
 import app.noscrool.core.ScreenClassifier
 import app.noscrool.core.ScreenSnapshot
 import app.noscrool.core.Shape
@@ -19,6 +20,7 @@ import app.noscrool.core.Web
  * @param storiesBottom bas de la rangée de stories, idem
  * @param topTabsBottom bas d'une barre d'onglets placée en haut, idem
  * @param messages bouton qui mène aux messages
+ * @param tabs où mène chaque onglet, par son nom
  * @param page de quoi reconnaître la vidéo affichée au centre, quand elles s'enchaînent
  */
 class ScreenRead(
@@ -30,10 +32,17 @@ class ScreenRead(
     val messages: AccessibilityNodeInfo?,
     val page: Int? = null,
     val topTabsBottom: Int? = null,
+    val tabs: Map<String, Screen> = emptyMap(),
 )
 
 object ScreenReader {
     private const val MAX_NODES = 900
+
+    /** Dans une liste, les premiers niveaux suffisent. Le détail de chaque post ne sert à rien et coûte cher à demander. */
+    private const val MAX_LISTED = 60
+
+    /** Sous cette hauteur, en centièmes de l'écran, commence au plus tôt une barre d'onglets et de navigation. */
+    private const val TABS_FROM = 82
     private val TABS = setOf(
         "tab_bar", "feed_tab", "clips_tab", "search_tab", "direct_tab", "profile_tab", // Instagram
         "pivot_bar", "bottom_bar_container", // YouTube
@@ -41,20 +50,52 @@ object ScreenReader {
     )
     private val MESSAGES = setOf("direct_tab", "action_bar_inbox_button", ScreenClassifier.SC_INBOX)
 
-    /** Ce qui annonce du scroll : un lecteur, ou un onglet s'il est choisi. */
-    private val PLAYERS = mapOf(
-        TargetApp.INSTAGRAM to listOf("clips_viewer_view_pager"),
+    /** Ce qui distingue les écrans entre eux : un lecteur, un bouton retour, ou l'onglet choisi. */
+    private val PRESENT = mapOf(
+        TargetApp.INSTAGRAM to listOf("clips_viewer_view_pager", ScreenClassifier.IG_BACK),
         TargetApp.YOUTUBE to listOf("reel_recycler", "reel_player_page_container"),
-        TargetApp.SNAPCHAT to listOf(ScreenClassifier.SPOTLIGHT),
+        TargetApp.SNAPCHAT to listOf(ScreenClassifier.SPOTLIGHT, ScreenClassifier.SC_INBOX),
     )
-    private val SCROLLING_TABS = mapOf(TargetApp.INSTAGRAM to listOf("clips_tab", "feed_tab", "search_tab"))
+    private val CHOSEN = mapOf(TargetApp.INSTAGRAM to listOf("clips_tab", "feed_tab", "search_tab", "direct_tab", "profile_tab"))
 
-    /** Bien plus léger que [read] : demande seulement si un écran à scroll vient d'arriver. */
-    fun mayScroll(root: AccessibilityNodeInfo, app: TargetApp): Boolean {
-        fun find(id: String) = root.findAccessibilityNodeInfosByViewId("${root.packageName}:id/$id").orEmpty().filter { it.isVisibleToUser }
-        return PLAYERS[app].orEmpty().any { find(it).isNotEmpty() } ||
-            SCROLLING_TABS[app].orEmpty().any { id -> find(id).any { it.isSelected } }
+    /** @param tabsTop comme dans [ScreenRead] */
+    class Glance(val marks: Set<String>, val tabsTop: Int?, val messages: AccessibilityNodeInfo?) {
+        /** Assez pour poser le blocage. Les détails viennent avec la lecture complète. */
+        fun toRead(root: AccessibilityNodeInfo, app: TargetApp, activity: String?) = ScreenRead(
+            ScreenSnapshot(app, activity, ids = marks, selectedIds = marks), Rect().also(root::getBoundsInScreen),
+            tabsTop, searchBottom = null, storiesBottom = null, messages = messages,
+        )
     }
+
+    /**
+     * Quelques questions au lieu de centaines : de quoi savoir si on a changé d'écran depuis la dernière fois.
+     * Chaque question attend que l'appli réponde, et elle répond mal quand tu swipes sans arrêt.
+     */
+    fun glance(root: AccessibilityNodeInfo, app: TargetApp): Glance {
+        val marks = PRESENT[app].orEmpty().filterTo(HashSet()) { root.find(it).isNotEmpty() }
+        val screen = Rect().also(root::getBoundsInScreen)
+        val box = Rect()
+        var tabsTop: Int? = null
+        var messages: AccessibilityNodeInfo? = null
+        for (id in CHOSEN[app].orEmpty()) for (tab in root.find(id)) {
+            if (tab.isSelected) marks += id
+            if (id in MESSAGES) messages = tab
+            tab.getBoundsInScreen(box)
+            if (isLow(box.top, screen)) tabsTop = minOf(tabsTop ?: box.top, box.top)
+        }
+        return Glance(marks, tabsTop, messages)
+    }
+
+    /** Toujours les mêmes repères ? Encore moins de questions, le cas de loin le plus courant. */
+    fun stillShows(root: AccessibilityNodeInfo, app: TargetApp, marks: Set<String>): Boolean =
+        CHOSEN[app].orEmpty().filter(marks::contains).all { id -> root.find(id).any { it.isSelected } } &&
+            PRESENT[app].orEmpty().all { root.find(it).isNotEmpty() == it in marks }
+
+    private fun AccessibilityNodeInfo.find(id: String) =
+        findAccessibilityNodeInfosByViewId("$packageName:id/$id").orEmpty().filter { it.isVisibleToUser }
+
+    /** Une vraie barre d'onglets est collée en bas. Plus haute, on pourrait y swiper. */
+    private fun isLow(top: Int, screen: Rect) = top > screen.top + screen.height() * TABS_FROM / 100
 
     /** Textes affichés. Sert uniquement dans les réglages d'Android, pour le verrou. */
     fun texts(root: AccessibilityNodeInfo): List<String> {
@@ -102,10 +143,11 @@ object ScreenReader {
         )
     }
 
-    fun read(root: AccessibilityNodeInfo, app: TargetApp, activity: String?): ScreenRead =
-        if (app.kind == Kind.KNOWN) readIds(root, app, activity) else readShape(root, app, activity)
+    /** @param isStale vrai si un geste a changé la donne depuis : inutile de finir. Rend alors null. */
+    fun read(root: AccessibilityNodeInfo, app: TargetApp, activity: String?, isStale: () -> Boolean = { false }): ScreenRead? =
+        if (app.kind == Kind.KNOWN) readIds(root, app, activity, isStale) else readShape(root, app, activity, isStale)
 
-    private fun readIds(root: AccessibilityNodeInfo, app: TargetApp, activity: String?): ScreenRead {
+    private fun readIds(root: AccessibilityNodeInfo, app: TargetApp, activity: String?, isStale: () -> Boolean): ScreenRead? {
         val screen = Rect().also(root::getBoundsInScreen)
         val ids = HashSet<String>()
         val selectedIds = HashSet<String>()
@@ -116,20 +158,25 @@ object ScreenReader {
         var storiesBottom: Int? = null
         var messages: AccessibilityNodeInfo? = null
         var field: Field? = null
+        val tabs = HashMap<String, Screen>()
+        val media = LinkedHashSet<String>()
         val box = Rect()
 
         fun tab(top: Int) {
-            // Une vraie barre d'onglets est collée en bas.
-            if (top > screen.top + screen.height() * 3 / 4) tabsTop = minOf(tabsTop ?: top, top)
+            if (isLow(top, screen)) tabsTop = minOf(tabsTop ?: top, top)
         }
 
-        val queue = ArrayDeque<AccessibilityNodeInfo>()
-        queue.add(root)
+        val queue = ArrayDeque(listOf(root to false))
         var seen = 0
+        var listed = 0
         while (queue.isNotEmpty() && seen++ < MAX_NODES) {
-            val node = queue.removeFirst()
+            if (isStale()) return null
+            val (node, inList) = queue.removeFirst()
+            if (inList && ++listed > MAX_LISTED) continue
+            var isList = false
             if (node.isVisibleToUser) {
                 node.getBoundsInScreen(box)
+                isList = node.isScrollable && box.height() >= screen.height() / 2 && !isSideways(node)
                 // Snapchat prépare Spotlight en miniature sur d'autres écrans.
                 val id = node.shortId()?.takeIf { it != ScreenClassifier.SPOTLIGHT || box.height() >= screen.height() * 4 / 10 }
                 if (id != null) {
@@ -141,11 +188,17 @@ object ScreenReader {
                 }
                 if (app == TargetApp.INSTAGRAM && storiesBottom == null && isStories(node, id, box, screen)) storiesBottom = box.bottom
                 if (app == TargetApp.SNAPCHAT && field == null) field = fieldOf(node, box, screen)
+                if (box.top > screen.top + screen.height() * 4 / 5) node.label()?.let { tabs.learn(app, id, it) }
+                // Le premier mot seulement : la suite peut être le nom de quelqu'un.
+                if (app == TargetApp.INSTAGRAM && media.size < 12 && box.width() >= screen.width() * 6 / 10 && box.height() >= screen.height() / 8) {
+                    node.contentDescription?.let { media += "${id ?: "?"}:${it.toString().trim().substringBefore(' ').take(12)}" }
+                }
                 // Les libellés ne servent qu'à reconnaître les onglets.
                 if (app != TargetApp.INSTAGRAM) {
                     val label = node.label()
                     if (label != null) {
-                        if (node.isSelected) selectedLabels += label.lowercase().take(24)
+                        // YouTube : le « Shorts » d'une chaîne montre des vignettes, seul celui d'en bas lance la vidéo.
+                        if (node.isSelected && (app != TargetApp.YOUTUBE || isLow(box.top, screen))) selectedLabels += label.lowercase().take(24)
                         val inbox = when (app) {
                             TargetApp.TIKTOK -> ScreenClassifier.isTikTokInbox(label)
                             TargetApp.SNAPCHAT -> ScreenClassifier.isMessagesLabel(label)
@@ -161,13 +214,41 @@ object ScreenReader {
                 if (pager == null && tall && (id in VIDEO_PAGERS || node.isScrollable && isPagerClass(node.className))) pager = node
                 if (pager == null && id == ScreenClassifier.SPOTLIGHT) pager = node
             }
-            for (i in 0 until node.childCount) node.getChild(i)?.let(queue::add)
+            for (i in 0 until node.childCount) node.getChild(i)?.let { queue.add(it to (inList || isList)) }
         }
 
         return ScreenRead(
-            ScreenSnapshot(app, activity, ids, selectedIds, selectedLabels, pager != null, lite = isLite(root), field = field),
-            screen, tabsTop, searchBottom, storiesBottom, messages, pager?.let(::pageOf),
+            ScreenSnapshot(app, activity, ids, selectedIds, selectedLabels, pager != null, lite = isLite(root), field = field, media = media),
+            screen, tabsTop, searchBottom, storiesBottom, messages, pager?.let(::pageOf), tabs = tabs,
         )
+    }
+
+    /** Les vidéos du fil qui sont des Reels : grandes, et qui se disent Reel ou clip. */
+    fun feedReels(root: AccessibilityNodeInfo): List<AccessibilityNodeInfo> {
+        val screen = Rect().also(root::getBoundsInScreen)
+        // Sous des commentaires ouverts, le fil reste là : le cache passerait par-dessus.
+        if (root.findAccessibilityNodeInfosByViewId("${root.packageName}:id/bottom_sheet_container").orEmpty().any { it.isVisibleToUser }) return emptyList()
+        val found = ArrayList<AccessibilityNodeInfo>()
+        val boxes = ArrayList<Rect>()
+        val byId = FEED_REELS.asSequence().flatMap { root.findAccessibilityNodeInfosByViewId("${root.packageName}:id/$it").orEmpty() }
+        val byName = root.findAccessibilityNodeInfosByText("reel").orEmpty().asSequence()
+            .filter { node -> node.contentDescription?.let { ScreenClassifier.isReelPost(it.toString()) } == true }
+        for (node in byId + byName) {
+            if (!node.isVisibleToUser) continue
+            val box = Rect().also(node::getBoundsInScreen)
+            // Une légende ou la rangée des stories parlent aussi de reels, en tout petit.
+            if (box.width() < screen.width() * 6 / 10 || box.height() < screen.height() / 12) continue
+            if (boxes.any { Rect.intersects(it, box) }) continue
+            found += node
+            boxes += box
+        }
+        return found
+    }
+
+    private val FEED_REELS = listOf("clips_video_container", "clips_media_component", "clips_single_media_component")
+
+    private fun HashMap<String, Screen>.learn(app: TargetApp, id: String?, label: String) {
+        ScreenClassifier.tab(app, id, label.lowercase())?.let { put(ScreenClassifier.tabName(label), it) }
     }
 
     private fun isLite(root: AccessibilityNodeInfo) = root.packageName?.endsWith(".lite") == true
@@ -176,7 +257,7 @@ object ScreenReader {
      * Pour les applis qui cachent leurs identifiants. Rien de ce qui défile n'est lu, à part sa taille :
      * seulement ce qu'il y a autour, c'est-à-dire les onglets, le titre, le bouton retour et le champ du bas.
      */
-    private fun readShape(root: AccessibilityNodeInfo, app: TargetApp, activity: String?): ScreenRead {
+    private fun readShape(root: AccessibilityNodeInfo, app: TargetApp, activity: String?, isStale: () -> Boolean): ScreenRead? {
         val screen = Rect().also(root::getBoundsInScreen)
         val ids = HashSet<String>()
         val selected = HashSet<String>()
@@ -189,12 +270,16 @@ object ScreenReader {
         var field: Field? = null
         var back: Int? = null
         var typing = false
+        val tabs = HashMap<String, Screen>()
         val box = Rect()
 
         val queue = ArrayDeque(listOf(root to false))
         var seen = 0
+        var listed = 0
         while (queue.isNotEmpty() && seen++ < MAX_NODES) {
+            if (isStale()) return null
             val (node, inList) = queue.removeFirst()
+            if (inList && ++listed > MAX_LISTED) continue
             var vertical = false
             if (node.isVisibleToUser) {
                 node.getBoundsInScreen(box)
@@ -221,6 +306,7 @@ object ScreenReader {
                                 else if (high && app == TargetApp.FACEBOOK) topTabs = maxOf(topTabs ?: bar.bottom, bar.bottom)
                             }
                         }
+                        if (low || high && app == TargetApp.FACEBOOK) tabs.learn(app, null, label)
                         if (node.isClickable || node.isSelected) {
                             if (high && ScreenClassifier.isBack(label)) back = box.centerY()
                             if ((high || low) && ScreenClassifier.isMessagesLabel(label)) {
@@ -243,7 +329,7 @@ object ScreenReader {
                 shape = Shape(list != null, fullPage, back != null, backOver, typing, title), field = field,
             ),
             screen, tabsTop, searchBottom = null, storiesBottom = null, messages = messages,
-            page = (pager ?: list.takeIf { fullPage })?.let(::pageOf), topTabsBottom = topTabs,
+            page = (pager ?: list.takeIf { fullPage })?.let(::pageOf), topTabsBottom = topTabs, tabs = tabs,
         )
     }
 
@@ -330,6 +416,8 @@ object ScreenReader {
 
     /** Le défilement vient-il du lecteur vidéo, et pas des commentaires ou d'une liste à côté ? */
     fun isVideoPager(event: AccessibilityEvent, app: TargetApp?, screenHeight: Int): Boolean {
+        // Demander de quelle vue il s'agit attend la réponse de l'appli, occupée à défiler : on s'en passe quand on peut.
+        if (isPagerClass(event.className) && event.scrollDeltaX == 0 && event.scrollDeltaY != 0) return true
         val node = event.source ?: return isPagerClass(event.className)
         if (node.shortId() in VIDEO_PAGERS) return true
         val box = Rect().also(node::getBoundsInScreen)

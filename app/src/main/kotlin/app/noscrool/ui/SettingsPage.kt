@@ -60,7 +60,7 @@ fun MainActivity.settingsPage(engine: Engine): Sheet = Sheet(this).apply {
             )
                 .forEachIndexed { i, (name, preset, face) ->
                     val kept = preset.copy(
-                        apps = s.apps, limitFeed = s.limitFeed, limitExplore = s.limitExplore, limitWeb = s.limitWeb, counter = s.counter, lock = s.lock,
+                        apps = s.apps, limitFeed = s.limitFeed, hideFeedReels = s.hideFeedReels, limitExplore = s.limitExplore, limitWeb = s.limitWeb, counter = s.counter, lock = s.lock,
                         nightEnabled = s.nightEnabled, nightStart = s.nightStart, nightEnd = s.nightEnd,
                     )
                     val b = choice(name, face, s == kept) { change(kept) }
@@ -98,7 +98,8 @@ fun MainActivity.settingsPage(engine: Engine): Sheet = Sheet(this).apply {
     shown.forEach { app ->
         add(toggle(app.label, app in s.apps) { change(s.copy(apps = if (it) s.apps + app else s.apps - app)) }, top = 2)
         if (app == TargetApp.INSTAGRAM && app in s.apps) {
-            add(toggle("Fil d'accueil Instagram", s.limitFeed) { change(s.copy(limitFeed = it)) })
+            add(toggle("Cacher les Reels du fil Instagram", s.hideFeedReels) { change(s.copy(hideFeedReels = it)) })
+            add(toggle("Limiter tout le fil Instagram", s.limitFeed) { change(s.copy(limitFeed = it)) })
             add(toggle("Explorer Instagram", s.limitExplore) { change(s.copy(limitExplore = it)) })
         }
     }
@@ -113,6 +114,7 @@ fun MainActivity.settingsPage(engine: Engine): Sheet = Sheet(this).apply {
     }
     add(toggle("Leurs sites dans le navigateur", s.limitWeb) { change(s.copy(limitWeb = it)) })
     add(toggle("Afficher ce qu'il reste pendant le scroll", s.counter) { change(s.copy(counter = it)) })
+    add(toggle("Fermer dès que je touche un onglet", engine.store.taps == 1) { engine.store.taps = if (it) 1 else 2 })
 
     Edition.updates(this@settingsPage)?.let {
         perforation()

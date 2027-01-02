@@ -40,8 +40,11 @@ fun Activity.todayPage(engine: Engine): Sheet = Sheet(this).apply {
     if (on && news.isNotEmpty()) {
         newApps(this, engine, news)
         perforation()
+    } else if (on && engine.store.taps == 0) {
+        seeTaps(this, engine)
+        perforation()
     }
-    remaining(engine, today, if (on && GuardService.running != null && news.isEmpty()) 8 else 24)
+    remaining(engine, today, if (on && GuardService.running != null && news.isEmpty() && engine.store.taps != 0) 8 else 24)
 
     // Éteint, une pause ne servirait qu'à en gaspiller une.
     if (on) band(R.color.kraft) { pauseBlock(engine, now) } else perforation()
@@ -111,6 +114,26 @@ private fun Activity.newApps(sheet: Sheet, engine: Engine, news: List<TargetApp>
     add(button("Les limiter aussi", true) { answer(true) }, top = 16)
     add(button("Non merci", false) { answer(false) }, top = 10)
     add(text("Tu peux choisir appli par appli dans Réglages.", 16f, R.color.muted), top = 10)
+}
+
+/** L'accord d'avant ne parlait pas des onglets touchés : sans un oui, on fait comme avant. */
+private fun Activity.seeTaps(sheet: Sheet, engine: Engine) = with(sheet) {
+    add(title("Fermer plus vite ?", 30f), top = if (GuardService.running == null) 22 else 0)
+    add(
+        text(
+            "S'il voit quel onglet tu touches, Scrouleau ferme les Reels avant même qu'ils s'affichent, et s'efface dès que tu vas à tes messages.",
+            17f,
+        ),
+        top = 8,
+    )
+    add(text("Seulement dans les applis que tu limites. Il n'en garde rien, et rien ne quitte ton téléphone.", 17f), top = 6)
+    fun answer(yes: Boolean) {
+        engine.store.taps = if (yes) 1 else 2
+        (context as? MainActivity)?.render()
+    }
+    add(button("D'accord", true) { answer(true) }, top = 16)
+    add(button("Non merci", false) { answer(false) }, top = 10)
+    add(text("Tu peux changer d'avis dans Réglages.", 16f, R.color.muted), top = 10)
 }
 
 /** Coché dans les réglages mais pas en marche. Juste après un démarrage, Android met quelques secondes. */

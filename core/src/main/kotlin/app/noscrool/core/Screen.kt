@@ -42,6 +42,8 @@ data class ScreenSnapshot(
     val shape: Shape = Shape(),
     /** Un champ où écrire, en bas de l'écran. */
     val field: Field? = null,
+    /** Les grandes vues du fil Instagram, pour le diagnostic : identifiant et premier mot de leur description. */
+    val media: Set<String> = emptySet(),
 )
 
 /** À quoi sert le champ du bas : sans ça, une conversation et un post se ressemblent. */
@@ -76,6 +78,57 @@ object ScreenClassifier {
         else -> shaped(s)
     }
 
+    /** Où mène un onglet, d'après son identifiant ou son nom. Null si on ne sait pas. */
+    fun tab(app: TargetApp, id: String?, label: String): Screen? = when (app) {
+        TargetApp.INSTAGRAM -> when (id) {
+            "feed_tab" -> Screen(Surface.FEED, viaTab = true)
+            "search_tab" -> Screen(Surface.EXPLORE, viaTab = true)
+            "clips_tab" -> Screen(Surface.REELS, viaTab = true)
+            "direct_tab" -> Screen(Surface.MESSAGES, viaTab = true)
+            "profile_tab" -> Screen(Surface.OTHER)
+            else -> null
+        }
+        TargetApp.YOUTUBE -> when {
+            matches(label, setOf("shorts")) -> Screen(Surface.REELS, viaTab = true)
+            matches(label, HOME + PROFILE + YT_TABS) -> Screen(Surface.OTHER)
+            else -> null
+        }
+        TargetApp.TIKTOK -> when {
+            matches(label, TT_INBOX) -> Screen(Surface.MESSAGES, viaTab = true)
+            matches(label, PROFILE) -> Screen(Surface.OTHER)
+            matches(label, HOME + TT_FRIENDS) -> Screen(Surface.REELS, viaTab = true)
+            else -> null
+        }
+        TargetApp.SNAPCHAT -> when {
+            id == SC_INBOX || matches(label, MESSAGES) -> Screen(Surface.MESSAGES, viaTab = true)
+            matches(label, setOf("spotlight")) || id == "ngs_spotlight_icon_container" -> Screen(Surface.REELS, viaTab = true)
+            id?.startsWith("ngs_") == true -> Screen(Surface.OTHER)
+            else -> null
+        }
+        else -> when {
+            matches(label, MESSAGES) -> Screen(Surface.MESSAGES, viaTab = true)
+            matches(label, OWN_PLACES) -> Screen(Surface.OTHER)
+            matches(label, CLIPS_TAB) -> Screen(Surface.REELS, viaTab = true)
+            matches(label, HOME) -> Screen(if (app.kind == Kind.CLIPS) Surface.REELS else Surface.FEED, viaTab = true).takeIf { app.kind != Kind.WATCH }
+            else -> null
+        }
+    }
+
+    /** La description d'une vidéo du fil : « Reel de… », « Vidéo Reels… ». */
+    fun isReelPost(label: String): Boolean = REEL_POST.containsMatchIn(label.trim().lowercase())
+
+    private val REEL_POST = Regex("^((vidéo|video) )?reels?\\b|\\breels? (de|by|par) ")
+
+    /** Le nom d'un onglet sans ce qui change : "Messages, 3 nouveaux" reste "messages". */
+    fun tabName(label: String): String = label.trim().lowercase().takeWhile { it.isLetter() || it == ' ' || it == '\'' || it == '’' }.trim()
+
+    /** De quoi voir si un écran inconnu a fini de changer. Null s'il a l'air de charger : vide, ou des onglets sans contenu. */
+    fun print(s: ScreenSnapshot): Int? = when {
+        s.ids.isEmpty() && s.selectedLabels.isEmpty() && s.field == null && s.shape == Shape() -> null
+        s.app.kind != Kind.KNOWN && s.selectedLabels.isNotEmpty() && !s.shape.list -> null
+        else -> listOf(s.ids, s.selectedIds, s.selectedLabels, s.shape, s.field, s.activity).hashCode()
+    }
+
     private val IG_REELS = setOf(
         "clips_viewer_view_pager", "root_clips_layout", "clips_swipe_refresh_container",
     )
@@ -108,13 +161,26 @@ object ScreenClassifier {
             else Screen(Surface.OTHER)
         }
         // Un bouton retour = un post ou un profil précis, pas le fil d'accueil.
-        val back = "action_bar_button_back" in s.ids
+        val back = IG_BACK in s.ids
         if ("feed_tab" in s.selectedIds) return if (back) Screen(Surface.OTHER) else Screen(Surface.FEED, viaTab = true)
         if ("profile_tab" in s.selectedIds) return Screen(Surface.OTHER)
         // Le fil cache la barre d'onglets quand on descend.
         if (posts && !back && !tabs) return Screen(Surface.FEED, viaTab = true)
         return null
     }
+
+    /** Ce que quelques repères suffisent à dire, sans lire tout l'écran. Null s'il faut tout lire. */
+    fun glance(app: TargetApp, marks: Set<String>): Screen? = when {
+        app != TargetApp.INSTAGRAM -> null
+        marks.any { it in IG_REELS } -> Screen(Surface.REELS, viaTab = "clips_tab" in marks)
+        "clips_tab" in marks -> Screen(Surface.REELS, viaTab = true)
+        "direct_tab" in marks -> Screen(Surface.MESSAGES, viaTab = true)
+        "feed_tab" in marks && IG_BACK !in marks -> Screen(Surface.FEED, viaTab = true)
+        "profile_tab" in marks -> Screen(Surface.OTHER)
+        else -> null
+    }
+
+    const val IG_BACK = "action_bar_button_back"
 
     private val YT_SHORTS = setOf(
         "reel_recycler", "reel_player_page_container", "reel_watch_fragment_root",
@@ -135,6 +201,11 @@ object ScreenClassifier {
         "inbox", "messages", "message", "messaging", "messagerie", "boîte de réception", "chat", "chats", "discussions", "conversations",
     )
     private val TT_INBOX = MESSAGES + "activité"
+    private val TT_FRIENDS = setOf("friends", "ami(e)s", "amis")
+    private val YT_TABS = setOf("subscriptions", "abonnements", "you", "vous", "library", "bibliothèque")
+    private val HOME = setOf(
+        "home", "accueil", "for you", "pour toi", "pour vous", "search", "recherche", "rechercher", "explore", "explorer", "discover", "découvrir",
+    )
     private val PROFILE = setOf("profile", "profil")
 
     private fun tiktok(s: ScreenSnapshot): Screen? {

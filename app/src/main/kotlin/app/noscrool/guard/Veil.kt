@@ -3,34 +3,35 @@ package app.noscrool.guard
 import android.accessibilityservice.AccessibilityService
 import android.content.Context
 import android.content.res.Configuration
-import android.graphics.Canvas
 import android.graphics.PixelFormat
-import android.graphics.Point
 import android.graphics.Rect
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowManager
+import android.view.animation.DecelerateInterpolator
+import android.view.animation.LinearInterpolator
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import app.noscrool.BuildConfig
 import app.noscrool.R
 import app.noscrool.core.BlockReason
 import app.noscrool.core.Decision
 import app.noscrool.core.TargetApp
-import app.noscrool.ui.CatHead
 import app.noscrool.ui.add
 import app.noscrool.ui.button
 import app.noscrool.ui.center
 import app.noscrool.ui.column
 import app.noscrool.ui.dp
 import app.noscrool.ui.link
+import app.noscrool.ui.moves
 import app.noscrool.ui.plural
 import app.noscrool.ui.poster
 import app.noscrool.ui.setEnabledLook
@@ -63,7 +64,12 @@ data class VeilInfo(
     val minutesLeft get() = (minutesMax - minutes).coerceAtLeast(0)
 }
 
-/** L'écran qui recouvre le scroll. Il laisse la barre d'onglets libre pour aller aux messages. */
+/**
+ * L'écran qui recouvre le scroll. Il laisse la barre d'onglets libre pour aller aux messages.
+ *
+ * Trois états : ouvert, retenu (rien ne se voit, mais le doigt est arrêté) et posé. Arrêter le doigt est immédiat,
+ * l'image peut alors prendre le temps d'arriver et de repartir en douceur.
+ */
 class Veil(private val service: AccessibilityService, private val actions: VeilActions) {
     private val windows = service.getSystemService(WindowManager::class.java)
     private val audio = service.getSystemService(AudioManager::class.java)
@@ -73,47 +79,161 @@ class Veil(private val service: AccessibilityService, private val actions: VeilA
         .setOnAudioFocusChangeListener {}
         .build()
 
-    /** Une seule fenêtre, dont on change le contenu : la refaire laisserait passer le doigt un instant. */
+    /** Une seule fenêtre, gardée tant qu'elle peut servir : en refaire une prend du temps, et laisse passer le doigt. */
     private var frame: FrameLayout? = null
+    private var layout: WindowManager.LayoutParams? = null
+
+    /** Ce qui est dessiné dans la fenêtre, encore là pendant qu'il s'efface. */
+    private var sheet: View? = null
+    private var drawn: Any? = null
+    private var drawing: Runnable? = null
     private var shown: Any? = null
-    private var place = Rect()
     private var silenced = false
     private var muted = false
 
-    val isVisible: Boolean get() = frame != null
+    /** La fenêtre s'en va dès que l'image est effacée. Sinon, elle attend ici. */
+    private var leaving = false
+    private var waitsAt: Rect? = null
 
-    fun show(decision: Decision, info: VeilInfo, place: Rect) =
-        show(decision, place) { content(service, decision, info, actions, handler) }
+    /** Le doigt est arrêté, que ça se voie ou non. */
+    var stops = false
+        private set
+
+    val isVisible: Boolean get() = shown != null
+
+    /** @param next tu viens de swiper : l'écran arrive d'en bas, à la place de la vidéo suivante */
+    fun show(decision: Decision, info: VeilInfo, place: Rect, next: Boolean = false) =
+        show(decision, place, next) { content(service, decision, info, actions, handler) }
 
     fun showOffSwitch(place: Rect) = show(OFF_SWITCH, place) { offSwitch(service, actions) }
 
-    /** Une appli s'ouvre : on ferme tout de suite, et on dira pourquoi quand on saura ce qu'elle affiche. */
-    fun curtain() = show(CURTAIN, wholeScreen()) { curtain(service) }
-
-    private fun wholeScreen(): Rect =
-        if (Build.VERSION.SDK_INT >= 30) Rect(windows.maximumWindowMetrics.bounds)
-        else @Suppress("DEPRECATION") Point().also(windows.defaultDisplay::getRealSize).let { Rect(0, 0, it.x, it.y) }
-
-    private fun show(what: Any, place: Rect, make: () -> View) {
-        val old = frame
-        if (old != null && this.place != place) windows.updateViewLayout(old, params(place))
-        this.place = Rect(place)
-        if (old != null && shown == what) return
-        handler.removeCallbacksAndMessages(null)
+    private fun show(what: Any, place: Rect, next: Boolean = false, make: () -> View) {
+        setWindow(place, stops = true)
+        if (shown == what) return
+        val arrives = shown == null
         shown = what
-        fun fill(frame: FrameLayout) {
-            frame.removeAllViews()
-            frame.addView(make(), MATCH_PARENT, MATCH_PARENT)
+        // Il s'effaçait à peine : il revient, sans repartir de zéro.
+        sheet?.takeIf { drawn == what }?.let {
+            if (what is Decision) silence()
+            return it.settle()
         }
-        if (old != null) fill(old)
-        else {
-            // Un mur vide arrive plus vite qu'un écran complet, et il arrête déjà le doigt.
-            val new = FrameLayout(service).apply { setBackgroundColor(service.getColor(R.color.wall)) }
-            frame = new
-            windows.addView(new, params(place))
-            handler.post { fill(new) }
+        // Le doigt n'est arrêté qu'à la prochaine image. Dessiner tout de suite la retarderait : ça attend son tour.
+        drawing?.let(handler::removeCallbacks)
+        drawing = Runnable {
+            drawing = null
+            dropSheet()
+            val new = make()
+            sheet = new
+            drawn = what
+            frame?.addView(new, MATCH_PARENT, MATCH_PARENT)
+            if (arrives && moves()) new.enter(next, place.height())
+            if (what is Decision) silence() else unsilence()
+        }.also(handler::post)
+    }
+
+    /** On ne sait pas encore ce que l'appli va montrer : le doigt attend, l'image non. */
+    fun hold(place: Rect) {
+        setWindow(place, stops = true)
+        vanish()
+    }
+
+    /**
+     * Le doigt passe tout de suite, l'image finit de s'effacer.
+     * La fenêtre attend alors la prochaine fermeture, invisible et déjà à sa place : il n'y aura plus qu'à arrêter le doigt.
+     */
+    fun open(place: Rect) {
+        leaving = false
+        waitsAt = place
+        vanish()
+        setWindow(place.takeIf { sheet == null }, stops = false)
+    }
+
+    /** Plus rien à fermer par ici. */
+    fun close() {
+        if (frame == null) return
+        leaving = true
+        vanish()
+        if (sheet == null) drop() else setWindow(null, stops = false)
+    }
+
+    /** Sans attendre la fin du mouvement : le service s'arrête. */
+    fun drop() {
+        dropSheet()
+        frame?.let(windows::removeViewImmediate)
+        unsilence()
+        frame = null
+        layout = null
+        shown = null
+        stops = false
+        leaving = false
+        say("partie")
+    }
+
+    private fun setWindow(place: Rect?, stops: Boolean) {
+        if (this.stops != stops) say(if (stops) "ferme" else "ouvre")
+        this.stops = stops
+        if (stops) leaving = false
+        val old = layout
+        if (old == null) {
+            val first = params(place ?: return)
+            if (!stops) {
+                first.flags = first.flags or NOT_TOUCHABLE
+                first.alpha = 0f
+            }
+            layout = first
+            frame = FrameLayout(service).apply { isClickable = true }.also { windows.addView(it, first) }
+            return
         }
-        if (what is Decision) silence() else unsilence()
+        val flags = if (stops) old.flags and NOT_TOUCHABLE.inv() else old.flags or NOT_TOUCHABLE
+        // Vide et ouverte, la fenêtre ne doit rien coûter : invisible, l'écran ne la dessine plus.
+        val alpha = if (stops || sheet != null) 1f else 0f
+        val at = place ?: Rect(old.x, old.y, old.x + old.width, old.y + old.height)
+        if (flags == old.flags && alpha == old.alpha && at.left == old.x && at.top == old.y && at.width() == old.width && at.height() == old.height) return
+        old.flags = flags
+        old.alpha = alpha
+        old.x = at.left
+        old.y = at.top
+        old.width = at.width()
+        old.height = at.height()
+        windows.updateViewLayout(frame, old)
+    }
+
+    private fun View.enter(next: Boolean, height: Int) {
+        if (next) translationY = height.toFloat() else alpha = 0f
+        settle()
+    }
+
+    private fun View.settle() {
+        animate().alpha(1f).translationY(0f).setDuration(if (translationY != 0f) SLIDE_MS else FADE_MS)
+            .setInterpolator(DecelerateInterpolator(1.6f)).withLayer().withEndAction { say("montre") }.start()
+    }
+
+    private fun vanish() {
+        if (shown == null) return
+        shown = null
+        drawing?.let(handler::removeCallbacks)
+        drawing = null
+        unsilence()
+        val old = sheet ?: return
+        if (!moves()) return gone()
+        old.animate().alpha(0f).setDuration(FADE_MS).setInterpolator(LinearInterpolator()).withLayer().withEndAction(::gone).start()
+    }
+
+    private fun gone() {
+        dropSheet()
+        say("effacée")
+        if (leaving) drop() else if (!stops) setWindow(waitsAt, stops = false)
+    }
+
+    private fun dropSheet() {
+        handler.removeCallbacksAndMessages(null)
+        drawing = null
+        sheet?.let {
+            it.animate().withEndAction(null).cancel()
+            frame?.removeView(it)
+        }
+        sheet = null
+        drawn = null
     }
 
     /** Coupe le son de la vidéo qui continue dessous. */
@@ -135,14 +255,6 @@ class Veil(private val service: AccessibilityService, private val actions: VeilA
         muted = false
     }
 
-    fun hide() {
-        handler.removeCallbacksAndMessages(null)
-        frame?.let(windows::removeViewImmediate)
-        unsilence()
-        frame = null
-        shown = null
-    }
-
     private fun params(place: Rect) = WindowManager.LayoutParams(
         place.width(),
         place.height(),
@@ -152,29 +264,23 @@ class Veil(private val service: AccessibilityService, private val actions: VeilA
         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
             WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-        PixelFormat.OPAQUE,
+        PixelFormat.TRANSLUCENT,
     ).apply {
         gravity = Gravity.TOP or Gravity.START
         layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         title = "Scrouleau"
     }
 
+    /** Pour mesurer les délais pendant les essais. Rien de tout ça dans la version publiée. */
+    private fun say(state: String) {
+        if (BuildConfig.DEBUG) Log.i("SCR", state)
+    }
+
     companion object {
         private const val OFF_SWITCH = "off"
-        private const val CURTAIN = "curtain"
-
-        /** Le chat attend que l'appli se montre. Le sol arrive avec le texte. */
-        fun curtain(c: Context): View = object : View(c) {
-            private val cat = CatHead(this)
-
-            override fun onDraw(canvas: Canvas) {
-                val size = context.dp(150)
-                cat.draw(canvas, (width - size) / 2f, height * 0.4f, size)
-            }
-        }.apply {
-            setBackgroundColor(c.getColor(R.color.wall))
-            isClickable = true
-        }
+        private const val NOT_TOUCHABLE = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        private const val FADE_MS = 130L
+        private const val SLIDE_MS = 230L
 
         /** Par-dessus la page d'Android qui éteint ou désinstalle l'appli. */
         fun offSwitch(c: Context, actions: VeilActions): View {

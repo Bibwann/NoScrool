@@ -72,7 +72,7 @@ class WebTest {
     fun `dans le navigateur, la video d'un pote passe et la suivante non`() {
         val zone = ZoneId.of("Europe/Paris")
         var now = LocalDate.of(2027, 1, 15).atTime(15, 0).atZone(zone).toInstant().toEpochMilli()
-        val guard = Guard({ zone }, Settings(gateSeconds = 0, scrollsPerDay = 0), DayStats(Day.of(now, zone)))
+        val guard = Guard({ zone }, Settings(limitFeed = true, gateSeconds = 0, scrollsPerDay = 0), DayStats(Day.of(now, zone)))
         guard.onForeground(now, "com.whatsapp")
         now += 5_000
         guard.onForeground(now, "com.android.chrome")
@@ -92,7 +92,7 @@ class WebTest {
 class WebFriendTest {
     private val zone = ZoneId.of("Europe/Paris")
     private val start = LocalDate.of(2027, 1, 15).atTime(15, 0).atZone(zone).toInstant().toEpochMilli()
-    private val guard = Guard({ zone }, Settings(gateSeconds = 0, scrollsPerDay = 0), DayStats(Day.of(start, zone)))
+    private val guard = Guard({ zone }, Settings(limitFeed = true, gateSeconds = 0, scrollsPerDay = 0), DayStats(Day.of(start, zone)))
 
     private fun linkFrom(messenger: String): Long {
         guard.onForeground(start, messenger)

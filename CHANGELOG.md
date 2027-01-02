@@ -1,5 +1,15 @@
 # Changements
 
+## 1.18
+
+- Le fil Instagram est libre et les scrolls n'y sont plus comptés : seuls les Reels qui s'y glissent sont cachés. « Limiter tout le fil » reste possible dans Réglages.
+- YouTube : l'onglet « Shorts » d'une chaîne s'ouvre. Seul le lecteur est bloqué.
+- Le blocage arrive au moment où tu touches l'onglet, pas une fois les Reels affichés. Il s'efface aussi dès que tu pars vers tes messages.
+- Forcer laisse passer beaucoup moins : en changeant d'onglet, en rouvrant l'appli, en enchaînant après la vidéo d'un pote ou en poussant le fil par la bande des stories.
+- Le premier scroll en arrivant sur les Reels est compté, et une vidéo compte dès qu'elle est passée aux deux tiers.
+- L'écran de blocage arrive d'en bas à la place de la vidéo suivante, et s'efface en douceur. Il ne clignote plus entre deux écrans.
+- Voir quel onglet tu touches est nouveau : sur un téléphone déjà installé, Scrouleau te le demande d'abord dans Aujourd'hui.
+
 ## 1.17
 
 - 24 applis de plus : Snapchat, Facebook, X (Twitter), Threads, Reddit, Pinterest, Twitch, LinkedIn, Bluesky, Mastodon, Tumblr, 9GAG, Lemon8, RedNote, Kwai, Likee, Triller, Douyin, Bilibili, Dailymotion, Imgur, Quora, VK et Weibo. Leurs sites aussi, dans le navigateur.

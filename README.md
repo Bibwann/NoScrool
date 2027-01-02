@@ -18,7 +18,7 @@ Appli Android qui limite le scroll dans Instagram, TikTok, YouTube, Snapchat, Fa
 - **Surveillance** : si le téléphone éteint le blocage, une notification te prévient, et le temps passé dans les applis pendant ce temps est affiché.
 - **Bilan santé** : analyse de tes 7 derniers jours et résumé des études, voir [docs/sante.md](docs/sante.md).
 
-Dans YouTube, seuls les Shorts sont limités. Instagram Lite est limité en entier : ses écrans ne se distinguent pas, donc « Aller à mes messages » ouvre l'appli normale ou le site. Dans Instagram, les Reels, le fil d'accueil et Explorer (ces deux derniers se décochent). Les stories ne sont pas comptées, et leur rangée reste accessible quand le fil est bloqué.
+Dans YouTube, seuls les Shorts sont limités. Instagram Lite est limité en entier : ses écrans ne se distinguent pas, donc « Aller à mes messages » ouvre l'appli normale ou le site. Dans Instagram, les Reels et Explorer (qui se décoche). Le fil d'accueil est libre, mais les Reels qui s'y glissent sont cachés ; on peut aussi le limiter en entier. Les stories ne sont pas comptées, et leur rangée reste accessible quand le fil est bloqué.
 
 Les autres sont reconnues à leurs onglets et à la forme de leurs écrans :
 

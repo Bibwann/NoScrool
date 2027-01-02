@@ -26,6 +26,7 @@ class AgreeActivity : Activity() {
                     Engine.get(context).run {
                         store.agreedAt = now()
                         store.appsSeen = TargetApp.entries.size
+                        store.taps = 1
                     }
                     // Déjà coché dans Android : il n'y a plus rien à faire là-bas.
                     startActivity(
@@ -50,7 +51,7 @@ class AgreeActivity : Activity() {
     }
 
     private fun seen() = listOfNotNull(
-        "quel écran est ouvert dans les applis à scroll, et quand tu fais défiler : ${TargetApp.entries.names()} (toutes dans Confidentialité)",
+        "quel écran est ouvert dans les applis à scroll, quand tu fais défiler et quel onglet tu touches : ${TargetApp.entries.names()} (toutes dans Confidentialité)",
         "l'adresse affichée dans ton navigateur, pour y reconnaître leurs sites",
         if (Edition.GUARDS_SETTINGS) "dans les réglages d'Android, si la page ouverte sert à éteindre Scrouleau" else null,
     )
