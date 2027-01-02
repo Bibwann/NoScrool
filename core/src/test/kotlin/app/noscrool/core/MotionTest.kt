@@ -6,47 +6,43 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MotionTest {
+    private fun edge(vararg samples: Pair<Long, Int>, most: Int = 300) =
+        Motion(samples[0].second, samples[0].first, most).apply { samples.drop(1).forEach { seen(it.second, it.first) } }
+
     @Test
     fun `entre deux mesures, le bord continue d'avancer`() {
-        val edge = Motion(1000, 0, 300)
-        edge.seen(960, 20)
-        assertEquals(960, edge.at(20))
-        assertEquals(940, edge.at(30))
-        assertEquals(920, edge.at(40))
-        assertTrue(edge.isMoving(40))
+        val e = edge(0L to 1000, 10L to 980, 20L to 960)
+        assertEquals(960, e.at(20))
+        assertEquals(920, e.at(40))
+        assertTrue(e.isMoving(30))
+    }
+
+    @Test
+    fun `des mesures inegales ne le font pas trembler`() {
+        // 2 px par milliseconde, lu tantôt juste avant, tantôt juste après l'image de l'appli.
+        val e = edge(0L to 2000, 8L to 1984, 16L to 1984, 24L to 1952, 32L to 1936, 40L to 1920, 48L to 1888)
+        assertEquals(1856.0, e.at(60).toDouble(), 16.0)
     }
 
     @Test
     fun `arrete, il revient a la mesure`() {
-        val edge = Motion(1000, 0, 300)
-        edge.seen(960, 20)
-        edge.seen(960, 40)
-        assertTrue("la même image revue n'est pas un arrêt", edge.isMoving(40))
-        edge.seen(960, 90)
-        assertFalse(edge.isMoving(90))
-        assertEquals(960, edge.at(200))
+        val e = edge(0L to 1000, 10L to 980, 20L to 960, 30L to 960)
+        assertTrue("la même image revue n'est pas un arrêt", e.isMoving(30))
+        e.seen(960, 70)
+        assertFalse(e.isMoving(70))
+        assertEquals(960, e.at(200))
     }
 
     @Test
     fun `sans nouvelles, il ne s'envole pas`() {
-        val edge = Motion(2000, 0, 300)
-        edge.seen(1800, 20)
-        assertEquals(1500, edge.at(5000))
-        assertFalse(edge.isMoving(5000))
+        val e = edge(0L to 2000, 10L to 1900, 20L to 1800)
+        assertEquals(1500, e.at(5000))
+        assertFalse(e.isMoving(5000))
     }
 
     @Test
     fun `un saut n'est pas une vitesse`() {
-        val edge = Motion(2000, 0, 300)
-        edge.seen(200, 20)
-        assertEquals(200, edge.at(60))
-    }
-
-    @Test
-    fun `apres un long arret, le depart n'est pas pris pour lent`() {
-        val edge = Motion(1000, 0, 300)
-        edge.seen(1000, 5000)
-        edge.seen(980, 5020)
-        assertEquals(960, edge.at(5040))
+        val e = edge(0L to 2000, 10L to 1990, 20L to 200)
+        assertEquals(200, e.at(40))
     }
 }

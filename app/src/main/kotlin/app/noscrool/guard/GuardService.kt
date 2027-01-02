@@ -116,6 +116,9 @@ class GuardService : AccessibilityService(), VeilActions {
 
     /** La vidéo d'un pote commence à défiler : le doigt est arrêté jusque-là, le temps de voir si elle est passée. */
     private var heldUntil = 0L
+
+    /** L'appli quittée alors qu'elle montrait une vidéo fermée. */
+    private var leftShut: String? = null
     private var lastTick = 0L
     private var lastSave = 0L
     private val knownActivities = HashMap<String, Boolean>()
@@ -250,6 +253,8 @@ class GuardService : AccessibilityService(), VeilActions {
     private fun foreground(new: String) {
         if (new == pkg) return
         turnAway()
+        // Parti depuis une vidéo fermée : l'appli va sans doute rouvrir dessus.
+        if (app != null && surface == Surface.REELS && guard.isShut(now())) leftShut = pkg
         pkg = new
         visit++
         moment++
@@ -279,7 +284,8 @@ class GuardService : AccessibilityService(), VeilActions {
 
     /** L'appli charge. Si son premier écran doit être bloqué, le doigt attend déjà. */
     private fun waitClosed() {
-        if (!guard.opensClosed(now())) return veil.open(wholeScreen())
+        val back = pkg == leftShut && guard.isShut(now())
+        if (!back && !guard.opensClosed(now())) return veil.open(wholeScreen())
         veil.hold(wholeScreen())
         if (isSplit()) veil.open(wholeScreen())
     }
@@ -317,9 +323,12 @@ class GuardService : AccessibilityService(), VeilActions {
         hurry()
         moment++
         if (!veil.stops && !guard.isShut(now())) return
+        val now = SystemClock.elapsedRealtime()
+        // Un deuxième geste avant que l'écran ait suivi le premier : tu pars de là où le premier t'envoyait.
+        val here = forecast.to?.takeIf { forecast.isOpen(now) } ?: surface
         // Un écran que tu as laissé libre, comme le fil Instagram, est une destination comme une autre.
-        val free = to != null && to != surface && to.scrolls && app?.let { !guard.settings.watches(it, to) } == true
-        forecast.expect(SystemClock.elapsedRealtime(), surface, if (free) Surface.OTHER else to)
+        val free = to != null && to != here && to.scrolls && app?.let { !guard.settings.watches(it, to) } == true
+        forecast.expect(now, here, if (free) Surface.OTHER else to)
         paint()
         refreshSoon()
         handler.removeCallbacks(repaint)

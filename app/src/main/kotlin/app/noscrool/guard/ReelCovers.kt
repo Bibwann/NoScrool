@@ -77,9 +77,9 @@ class ReelCovers(private val service: AccessibilityService) {
         }
     }
 
-    private val frame = Choreographer.FrameCallback {
+    private val frame = Choreographer.FrameCallback { nanos ->
         awaitsFrame = false
-        if (active) draw()
+        if (active) draw(nanos / 1_000_000)
     }
 
     private val search = object : Runnable {
@@ -193,13 +193,22 @@ class ReelCovers(private val service: AccessibilityService) {
             cover.top.seen(box.top, at)
             cover.bottom.seen(box.bottom, at)
         }
-        draw()
+        nextFrame()
     }
 
-    /** Tant que quelque chose bouge, le calque est redessiné à chaque image de l'écran. */
-    private fun draw() {
-        val now = SystemClock.uptimeMillis()
-        // Le temps d'être affiché, la vidéo a encore avancé : on couvre de là où elle est à là où elle arrive.
+    private fun nextFrame() {
+        if (awaitsFrame) return
+        awaitsFrame = true
+        Choreographer.getInstance().postFrameCallback(frame)
+    }
+
+    /**
+     * Tant que quelque chose bouge, le calque est redessiné à chaque image de l'écran.
+     *
+     * @param now l'heure de l'image : calculer toujours au même moment évite qu'elle tremble
+     */
+    private fun draw(now: Long) {
+        // L'appli et le cache mettent à peu près aussi longtemps à s'afficher : une petite marge suffit.
         val then = now + LEAD_MS
         place(moving.values.map { cover ->
             val top = minOf(cover.top.at(now), cover.top.at(then))
@@ -209,9 +218,7 @@ class ReelCovers(private val service: AccessibilityService) {
         if (moving.values.none { it.top.isMoving(now) || it.bottom.isMoving(now) }) return
         // Même sans évènement de l'appli, ce qui bouge est suivi de près.
         movedAt = SystemClock.elapsedRealtime()
-        if (awaitsFrame) return
-        awaitsFrame = true
-        Choreographer.getInstance().postFrameCallback(frame)
+        nextFrame()
     }
 
     /** Toujours depuis le fil qui dessine : celui qui a ajouté la fenêtre est le seul à pouvoir la toucher. */
@@ -255,6 +262,11 @@ class ReelCovers(private val service: AccessibilityService) {
 
     private class Layer(context: Context) : View(context) {
         var places: List<Rect> = emptyList()
+        init {
+            // Un petit changement ne doit pas faire ralentir l'écran pendant qu'on suit un doigt.
+            if (Build.VERSION.SDK_INT >= 35) requestedFrameRate = REQUESTED_FRAME_RATE_CATEGORY_HIGH
+        }
+
         var bar: Rect? = null
         private val cover = HiddenReel(context)
         private val origin = IntArray(2)
@@ -297,6 +309,6 @@ class ReelCovers(private val service: AccessibilityService) {
         const val MOVING_MS = 900L
 
         /** Ce qui sépare à peu près la mesure de l'image à l'écran. */
-        const val LEAD_MS = 40L
+        const val LEAD_MS = 16L
     }
 }

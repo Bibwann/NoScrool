@@ -1,5 +1,11 @@
 # Changements
 
+## 1.21
+
+- Fil Instagram : le cache tremble beaucoup moins et colle mieux à la vidéo pendant le défilement.
+- Revenir sur une appli quittée depuis une vidéo fermée retient le doigt le temps de voir l'écran.
+- Toucher « Messages » puis revenir aussitôt sur les Reels n'annule plus le blocage annoncé.
+
 ## 1.20
 
 - Fil Instagram : le cache glisse à chaque image de l'écran au lieu de sauter, et laisse voir moins de vidéo pendant le défilement.
